@@ -14,8 +14,14 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE isSaved = 1 ORDER BY savedAtMs DESC")
     fun observeSavedArticles(): Flow<List<ArticleEntity>>
 
+    @Query("SELECT * FROM articles WHERE id IN (:ids)")
+    suspend fun getArticlesByIds(ids: List<String>): List<ArticleEntity>
+
     @Query("SELECT id FROM articles WHERE isSaved = 1")
     suspend fun getSavedArticleIds(): List<String>
+
+    @Query("SELECT COUNT(*) FROM articles")
+    suspend fun getArticleCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertArticles(articles: List<ArticleEntity>)
@@ -36,7 +42,8 @@ interface ArticleDao {
     @Query(
         "UPDATE articles SET summary = :summary, fullContent = :fullContent, originalSummary = :originalSummary, " +
             "originalFullContent = :originalFullContent, originalLanguageCode = :originalLanguageCode, " +
-            "languageCode = :languageCode, imageUrl = COALESCE(imageUrl, :imageUrl) WHERE id = :id"
+            "languageCode = :languageCode, " +
+            "imageUrl = CASE WHEN imageUrl IS NULL OR imageUrl = '' THEN :imageUrl ELSE imageUrl END WHERE id = :id"
     )
     suspend fun updateFullContent(
         id: String,
@@ -48,6 +55,9 @@ interface ArticleDao {
         languageCode: String,
         imageUrl: String?
     )
+
+    @Query("UPDATE articles SET imageUrl = :imageUrl WHERE id = :id AND (imageUrl IS NULL OR imageUrl = '')")
+    suspend fun updateArticleImageIfMissing(id: String, imageUrl: String)
 
     @Query("DELETE FROM articles WHERE isSaved = 0 AND cachedAtMs < :cutoffMs")
     suspend fun pruneOldCache(cutoffMs: Long)

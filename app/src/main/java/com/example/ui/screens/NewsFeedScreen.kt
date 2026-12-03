@@ -38,12 +38,15 @@ import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -82,6 +85,8 @@ fun NewsFeedScreen(
     onToggleSave: (NewsArticle) -> Unit,
     modifier: Modifier = Modifier,
     selectedCategory: NewsCategory = NewsCategory.ALL,
+    isOfflineBackupActive: Boolean = false,
+    lastCacheUpdatedEpochMs: Long = 0L,
     weather: ProvinceWeather? = null,
     selectedProvince: String = "صلاح الدين",
     isWeatherLoading: Boolean = false,
@@ -105,7 +110,7 @@ fun NewsFeedScreen(
             val isWide = maxWidth >= 620.dp
 
             when {
-                isLoading && articles.isEmpty() -> {
+                isLoading && articles.isEmpty() && !isOfflineBackupActive -> {
                     LoadingSkeletonList(
                         modifier = Modifier
                             .widthIn(max = 760.dp)
@@ -113,7 +118,7 @@ fun NewsFeedScreen(
                     )
                 }
 
-                hasLoadError && articles.isEmpty() && activeTab != BayanTab.SAVED -> {
+                (hasLoadError || isOfflineBackupActive) && articles.isEmpty() && activeTab != BayanTab.SAVED -> {
                     EmptyOrErrorState(
                         title = bayanString(R.string.error_load_title),
                         subtitle = bayanString(R.string.error_load_subtitle),
@@ -230,6 +235,15 @@ fun NewsFeedScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (isOfflineBackupActive && activeTab != BayanTab.SAVED) {
+                            item(key = "offline_backup_banner") {
+                                OfflineBackupStatusBanner(
+                                    lastCacheUpdatedEpochMs = lastCacheUpdatedEpochMs,
+                                    onRetry = onRefresh
+                                )
+                            }
+                        }
+
                         if (activeTab == BayanTab.HOME && searchQuery.isBlank()) {
                             item(key = "home_weather_widget") {
                                 WeatherWidget(
@@ -310,6 +324,89 @@ fun NewsFeedScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineBackupStatusBanner(
+    lastCacheUpdatedEpochMs: Long,
+    onRetry: () -> Unit
+) {
+    val bayanColors = LocalBayanColors.current
+    val formattedTime = remember(lastCacheUpdatedEpochMs) {
+        if (lastCacheUpdatedEpochMs <= 0L) {
+            null
+        } else {
+            val sdf = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.ENGLISH).apply {
+                timeZone = java.util.TimeZone.getTimeZone("Asia/Baghdad")
+            }
+            sdf.format(java.util.Date(lastCacheUpdatedEpochMs))
+        }
+    }
+    val subtitleText = if (formattedTime != null) {
+        bayanString(R.string.offline_backup_subtitle_with_time, formattedTime)
+    } else {
+        bayanString(R.string.offline_backup_subtitle_generic)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = bayanColors.accentEmber.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, bayanColors.accentEmber.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("offline_backup_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = bayanColors.accentEmber.copy(alpha = 0.18f),
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        tint = bayanColors.accentEmber,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = bayanString(R.string.offline_backup_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = bayanColors.mutedText
+                )
+            }
+            IconButton(
+                onClick = onRetry,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("offline_retry_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = bayanString(R.string.action_retry),
+                    tint = bayanColors.accentEmber
+                )
             }
         }
     }

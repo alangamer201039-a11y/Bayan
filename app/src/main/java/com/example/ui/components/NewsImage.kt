@@ -42,15 +42,36 @@ object BayanImageLoader {
 
     private fun buildLoader(appContext: Context): ImageLoader {
         val okHttp = OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
             .followRedirects(true)
+            .followSslRedirects(true)
             .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) BayanIraqNews/1.0")
-                    .header("Accept", "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8")
+                val original = chain.request()
+                val originReferer = "${original.url.scheme}://${original.url.host}/"
+                val reqWithReferer = original.newBuilder()
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                    )
+                    .header("Accept", "image/avif,image/webp,image/apng,image/png,image/jpeg,*/*;q=0.8")
+                    .header("Accept-Language", "ar-IQ,ar;q=0.95,ckb;q=0.9,en;q=0.7")
+                    .header("Referer", originReferer)
                     .build()
-                chain.proceed(request)
+                val response = chain.proceed(reqWithReferer)
+                if (response.code == 403 || response.code == 401) {
+                    response.close()
+                    val retryNoReferer = original.newBuilder()
+                        .header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                        )
+                        .header("Accept", "image/avif,image/webp,image/apng,image/png,image/jpeg,*/*;q=0.8")
+                        .build()
+                    chain.proceed(retryNoReferer)
+                } else {
+                    response
+                }
             }
             .build()
 
@@ -83,11 +104,15 @@ fun BayanNewsImage(
 ) {
     val context = LocalContext.current
     val imageLoader = remember(context) { BayanImageLoader.get(context) }
-    var isLoading by remember(imageUrl) { mutableStateOf(true) }
+    val normalizedInitial = remember(imageUrl) { imageUrl.trim().replace(" ", "%20") }
+    var effectiveUrl by remember(normalizedInitial) { mutableStateOf(normalizedInitial) }
+    var triedFallbackScheme by remember(normalizedInitial) { mutableStateOf(false) }
+    var isLoading by remember(effectiveUrl) { mutableStateOf(true) }
 
-    val request = remember(imageUrl, context) {
+    val request = remember(effectiveUrl, context) {
         ImageRequest.Builder(context)
-            .data(imageUrl)
+            .data(effectiveUrl)
+            .allowHardware(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
@@ -108,16 +133,28 @@ fun BayanNewsImage(
             onLoading = { isLoading = true },
             onSuccess = { state ->
                 val intrinsic = state.painter.intrinsicSize
-                val isTinyPixel = (intrinsic.width.isFinite() && intrinsic.width in 0f..40f) ||
-                    (intrinsic.height.isFinite() && intrinsic.height in 0f..40f)
+                val isTinyPixel = (intrinsic.width.isFinite() && intrinsic.width in 0f..16f) ||
+                    (intrinsic.height.isFinite() && intrinsic.height in 0f..16f)
                 isLoading = false
                 if (isTinyPixel) {
                     onLoadFailed()
                 }
             },
             onError = {
-                isLoading = false
-                onLoadFailed()
+                val toggledUrl = when {
+                    !triedFallbackScheme && effectiveUrl.startsWith("http://", ignoreCase = true) ->
+                        "https://" + effectiveUrl.substring(7)
+                    !triedFallbackScheme && effectiveUrl.startsWith("https://", ignoreCase = true) ->
+                        "http://" + effectiveUrl.substring(8)
+                    else -> null
+                }
+                if (toggledUrl != null) {
+                    triedFallbackScheme = true
+                    effectiveUrl = toggledUrl
+                } else {
+                    isLoading = false
+                    onLoadFailed()
+                }
             },
             modifier = Modifier
                 .fillMaxSize()

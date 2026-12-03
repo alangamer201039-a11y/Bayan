@@ -122,4 +122,27 @@
     <string name="sports_open_full_center">کردنەوەی ناوەندی تەواوی یارییەکان</string>
     <string name="sports_latest_news_header">هەواڵە وەرزشییەکانی عێراق</string>
     <string name="sports_error_load">نەتوانرا زانیاری یارییەکان نوێ بکرێتەوە</string>
+    <string name="offline_backup_title">دۆخی بێ ئینتەرنێت • کۆپی یەدەگی ناوخۆیی</string>
+    <string name="offline_backup_subtitle_with_time">پیشاندانی دەستبەجێی هەواڵە پاشەکەوتکراوەکان لە کۆگای کاتی • دوایین نوێکردنەوە %1$s</string>
+    <string name="offline_backup_subtitle_generic">پیشاندانی دەستبەجێی هەواڵە پاشەکەوتکراوەکان تا گەڕانەوەی ئینتەرنێت</string>
+    <string name="offline_toast_using_cache">پەیوەندی ئینتەرنێت نییە، کۆپی یەدەگی هەڵگیراوی ناوخۆیی پیشان دەدرێت</string>
+    <string name="settings_notifications_title">ڕێکخستنی ئاگادارکردنەوەکان</string>
+    <string name="settings_notifications_subtitle">کۆنترۆڵی ئاگادارکردنەوە خێراکانی هەواڵ بکە و جۆری ئاگادارکردنەوەی دڵخواز هەڵبژێرە.</string>
+    <string name="settings_notifications_toggle">چالاککردنی ئاگادارکردنەوەکان</string>
+    <string name="settings_notifications_scope_label">جۆری ئاگادارکردنەوەی داواکراو:</string>
+    <string name="settings_notifications_scope_breaking">تەنها ئاگادارکردنەوەی بەپەلە</string>
+    <string name="settings_notifications_scope_breaking_desc">ئاگادارکردنەوەی خێرا بۆ هەواڵە بەپەلەکان و پێشهاتە گرنگەکانی عێراق</string>
+    <string name="settings_notifications_scope_province">هەواڵی پارێزگای هەڵبژێردراو</string>
+    <string name="settings_notifications_scope_province_desc">ئاگادارکردنەوەی تایبەت بە هەواڵەکانی پارێزگای %1$s</string>
+    <string name="toast_notifications_enabled">ئاگادارکردنەوەکانی بەیان عێراق چالاک کران</string>
+    <string name="toast_notifications_disabled">ئاگادارکردنەوەکان وەستێنران</string>
+    <string name="toast_notifications_permission_denied">مۆڵەتی ئاگادارکردنەوە ڕەت کرایەوە؛ دەتوانیت لە ڕێکخستنی ئامێر چالاکی بکەیت</string>
+    <string name="toast_notifications_scope_breaking">ئاگادارکردنەوەکان لەسەر تەنها هەواڵی بەپەلە ڕێکخران</string>
+    <string name="toast_notifications_scope_province">ئاگادارکردنەوەکان لەسەر هەواڵەکانی پارێزگای %1$s ڕێکخران</string>
+    <string name="settings_sources_toggle_hint">هەر سەرچاوەیەکی هەواڵ بە ئارەزووی خۆت چالاک بکە یان بوەستێنە:</string>
+    <string name="count_enabled_sources_format">%1$d / %2$d چالاک</string>
+    <string name="action_enable_all_sources">چالاککردنی هەموو</string>
+    <string name="toast_source_enabled">سەرچاوەی %1$s چالاک کرا</string>
+    <string name="toast_source_disabled">سەرچاوەی %1$s وەستێنرا</string>
+    <string name="toast_all_sources_enabled">هەموو سەرچاوە باوەڕپێکراوەکان چالاک کران</string>
 </resources>

@@ -4,14 +4,18 @@ import android.util.Base64
 import androidx.core.text.HtmlCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.net.URI
 import java.net.URLEncoder
+import java.nio.charset.Charset
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -29,24 +33,35 @@ class ArticleContentFetcher(
         .followSslRedirects(true)
         .build()
 ) {
+    private val googleNewsSemaphore = Semaphore(2)
+
     suspend fun fetchFullArticle(
         articleUrl: String,
         titleHint: String = ""
     ): ExtractedArticleContent? = withContext(Dispatchers.IO) {
         val rawTrimmed = articleUrl.trim()
-        val initialUrl = resolveArticleUrl(rawTrimmed)
-        if (initialUrl.isBlank() || (!initialUrl.startsWith("http://") && !initialUrl.startsWith("https://"))) {
+        val decodedInitial = resolveArticleUrl(rawTrimmed)
+        if (decodedInitial.isBlank() || (!decodedInitial.startsWith("http://") && !decodedInitial.startsWith("https://"))) {
             return@withContext null
         }
 
-        val firstFetch = fetchHtmlPage(initialUrl) ?: return@withContext null
+        val initialUrl = normalizeGoogleNewsWrapperUrl(decodedInitial)
+        val isGoogleNewsWrapper = initialUrl.contains("news.google.com", ignoreCase = true)
+
+        val firstFetch = if (isGoogleNewsWrapper) {
+            googleNewsSemaphore.withPermit { fetchHtmlPage(initialUrl) }
+        } else {
+            fetchHtmlPage(initialUrl)
+        } ?: return@withContext null
         var (finalUrl, html) = firstFetch
 
         // If we landed on a Google News wrapper page (encrypted AU_yqL tokens, etc.), unwrap it
         if (finalUrl.contains("news.google.com", ignoreCase = true) || html.length < 1500) {
             val redirectTarget = extractRedirectTarget(html, finalUrl)
                 ?: if (finalUrl.contains("news.google.com", ignoreCase = true)) {
-                    decodeGoogleNewsViaBatchExecute(rawTrimmed, html)
+                    googleNewsSemaphore.withPermit {
+                        decodeGoogleNewsViaBatchExecute(rawTrimmed, html)
+                    }
                 } else {
                     null
                 }
@@ -65,33 +80,118 @@ class ArticleContentFetcher(
         extractFromHtml(html = html, baseUrl = finalUrl, titleHint = titleHint)
     }
 
-    private fun fetchHtmlPage(url: String): Pair<String, String>? = runCatching {
-        val request = Request.Builder()
-            .url(url)
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
-            )
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            .header("Accept-Language", "ckb,ar;q=0.9,en;q=0.8")
-            .build()
-
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@runCatching null
-            val contentType = response.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
-            if (contentType.isNotBlank() &&
-                !contentType.contains("html") &&
-                !contentType.contains("xml") &&
-                !contentType.contains("text")
-            ) {
-                return@runCatching null
-            }
-            val finalUrl = response.request.url.toString()
-            val rawBytes = response.body?.bytes() ?: return@runCatching null
-            val capped = if (rawBytes.size > MAX_HTML_BYTES) rawBytes.copyOf(MAX_HTML_BYTES) else rawBytes
-            finalUrl to String(capped, Charsets.UTF_8)
+    internal fun normalizeGoogleNewsWrapperUrl(url: String): String {
+        return if (url.contains("news.google.com/rss/articles/", ignoreCase = true)) {
+            url.replace("/rss/articles/", "/articles/", ignoreCase = true)
+        } else {
+            url
         }
-    }.getOrNull()
+    }
+
+    private fun fetchHtmlPage(url: String): Pair<String, String>? {
+        val direct = executeHtmlRequest(requestUrl = url, resolvedFallbackUrl = null, maxAttempts = 2)
+        if (direct != null && !isBlockChallengePage(direct.second)) {
+            return direct
+        }
+        // Fallback via public CORS-safe HTML relays when direct publisher blocks or challenges
+        val encoded = runCatching { URLEncoder.encode(url, "UTF-8") }.getOrNull() ?: return direct
+        val relays = listOf(
+            "https://api.allorigins.win/raw?url=$encoded",
+            "https://corsproxy.io/?$encoded"
+        )
+        for (relayUrl in relays) {
+            val relayed = executeHtmlRequest(requestUrl = relayUrl, resolvedFallbackUrl = url, maxAttempts = 1)
+            if (relayed != null && !isBlockChallengePage(relayed.second)) {
+                return relayed
+            }
+        }
+        return direct
+    }
+
+    private fun executeHtmlRequest(
+        requestUrl: String,
+        resolvedFallbackUrl: String?,
+        maxAttempts: Int
+    ): Pair<String, String>? {
+        val isGoogleNews = requestUrl.contains("news.google.com", ignoreCase = true)
+        val userAgent = if (isGoogleNews) {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        } else {
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+        }
+
+        repeat(maxAttempts) { attempt ->
+            val requestBuilder = Request.Builder()
+                .url(requestUrl)
+                .header("User-Agent", userAgent)
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Accept-Language", "ar-IQ,ar;q=0.95,ckb;q=0.9,en;q=0.7")
+                .header("Cache-Control", "no-cache")
+            if (isGoogleNews) {
+                requestBuilder.header("Cookie", GOOGLE_CONSENT_COOKIE)
+            }
+            val request = requestBuilder.build()
+
+            val outcome = runCatching {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        val code = response.code
+                        return@use if (code == 429 || code in 500..599) AttemptHtml.Retryable else AttemptHtml.Failed
+                    }
+                    val contentType = response.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                    if (contentType.isNotBlank() &&
+                        !contentType.contains("html") &&
+                        !contentType.contains("xml") &&
+                        !contentType.contains("text")
+                    ) {
+                        return@use AttemptHtml.Failed
+                    }
+                    val finalUrl = resolvedFallbackUrl ?: response.request.url.toString()
+                    val rawBytes = response.body?.bytes() ?: return@use AttemptHtml.Failed
+                    val capped = if (rawBytes.size > MAX_HTML_BYTES) rawBytes.copyOf(MAX_HTML_BYTES) else rawBytes
+                    val html = decodeHtmlBytes(capped, contentType)
+                    AttemptHtml.Success(finalUrl to html)
+                }
+            }.getOrElse { AttemptHtml.Retryable }
+
+            when (outcome) {
+                is AttemptHtml.Success -> return outcome.result
+                AttemptHtml.Failed -> return null
+                AttemptHtml.Retryable -> if (attempt + 1 < maxAttempts) {
+                    runCatching { Thread.sleep(if (isGoogleNews) 450L else 220L) }
+                }
+            }
+        }
+        return null
+    }
+
+    internal fun decodeHtmlBytes(bytes: ByteArray, contentType: String?): String {
+        val headerCharset = contentType?.let {
+            htmlCharsetHeaderRegex.find(it)?.groupValues?.getOrNull(1)?.trim()
+        }
+        val asciiHead = String(bytes, 0, bytes.size.coerceAtMost(4096), Charsets.ISO_8859_1)
+        val metaCharset = metaCharsetRegex.find(asciiHead)?.groupValues?.getOrNull(1)?.trim()
+            ?: metaContentCharsetRegex.find(asciiHead)?.groupValues?.getOrNull(1)?.trim()
+        val chosenCharset = listOfNotNull(headerCharset, metaCharset)
+            .firstNotNullOfOrNull { name -> runCatching { Charset.forName(name) }.getOrNull() }
+            ?: Charsets.UTF_8
+        return String(bytes, chosenCharset)
+    }
+
+    private fun isBlockChallengePage(html: String): Boolean {
+        if (html.length > 25_000) return false
+        val lower = html.lowercase(Locale.ROOT)
+        return lower.contains("cf-browser-verification") ||
+            lower.contains("just a moment...") ||
+            lower.contains("attention required! | cloudflare") ||
+            lower.contains("access denied") && lower.length < 3000
+    }
+
+    private sealed interface AttemptHtml {
+        data class Success(val result: Pair<String, String>) : AttemptHtml
+        data object Retryable : AttemptHtml
+        data object Failed : AttemptHtml
+    }
 
     internal fun resolveArticleUrl(rawUrl: String): String {
         val trimmed = rawUrl.trim()
@@ -148,27 +248,43 @@ class ArticleContentFetcher(
         val formBody = "f.req=${URLEncoder.encode(payloadJson, "UTF-8")}"
             .toRequestBody("application/x-www-form-urlencoded;charset=UTF-8".toMediaType())
 
-        val request = Request.Builder()
-            .url("https://news.google.com/_/DotsSplashUi/data/batchexecute?rpcids=Fbv4je")
-            .post(formBody)
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36"
-            )
-            .build()
+        repeat(2) { attempt ->
+            val request = Request.Builder()
+                .url("https://news.google.com/_/DotsSplashUi/data/batchexecute?rpcids=Fbv4je")
+                .post(formBody)
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                )
+                .header("Referer", "https://news.google.com/")
+                .header("Cookie", GOOGLE_CONSENT_COOKIE)
+                .build()
 
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return@runCatching null
-            val body = response.body?.string().orEmpty()
-            val decodedMatch = gartUrlResRegex.find(body)?.groupValues?.getOrNull(1)
-                ?.replace("\\/", "/")
-                ?.replace("\\u003d", "=")
-                ?.replace("\\u0026", "&")
-                ?: embeddedUrlRegex.findAll(body.replace("\\/", "/"))
-                    .map { it.value }
-                    .firstOrNull { isValidPublisherUrl(it) }
-            decodedMatch?.takeIf { isValidPublisherUrl(it) }
+            val result = client.newCall(request).execute().use { response ->
+                if (response.code == 429 || response.code in 500..599) {
+                    return@use AttemptHtml.Retryable
+                }
+                if (!response.isSuccessful) {
+                    return@use AttemptHtml.Failed
+                }
+                val body = response.body?.string().orEmpty()
+                val decodedMatch = gartUrlResRegex.find(body)?.groupValues?.getOrNull(1)
+                    ?.replace("\\/", "/")
+                    ?.replace("\\u003d", "=")
+                    ?.replace("\\u0026", "&")
+                    ?: embeddedUrlRegex.findAll(body.replace("\\/", "/"))
+                        .map { it.value }
+                        .firstOrNull { isValidPublisherUrl(it) }
+                val valid = decodedMatch?.takeIf { isValidPublisherUrl(it) }
+                if (valid != null) AttemptHtml.Success(valid to valid) else AttemptHtml.Failed
+            }
+            when (result) {
+                is AttemptHtml.Success -> return@runCatching result.result.first
+                AttemptHtml.Failed -> return@runCatching null
+                AttemptHtml.Retryable -> if (attempt == 0) runCatching { Thread.sleep(450L) }
+            }
         }
+        null
     }.getOrNull()
 
     internal fun extractRedirectTarget(html: String, baseUrl: String): String? {
@@ -281,7 +397,9 @@ class ArticleContentFetcher(
     ): String? {
         val metaCandidates = listOfNotNull(
             extractMetaContent(html, "property", "og:image:secure_url"),
+            extractMetaContent(html, "property", "og:image:url"),
             extractMetaContent(html, "property", "og:image"),
+            extractMetaContent(html, "name", "og:image"),
             extractMetaContent(html, "name", "twitter:image:src"),
             extractMetaContent(html, "name", "twitter:image"),
             extractMetaContent(html, "property", "twitter:image"),
@@ -310,6 +428,16 @@ class ArticleContentFetcher(
             articleTagRegex.findAll(cleaned).forEach { add(it.groupValues.getOrNull(1).orEmpty()) }
             mainTagRegex.findAll(cleaned).forEach { add(it.groupValues.getOrNull(1).orEmpty()) }
             figureTagRegex.findAll(cleaned).forEach { add(it.groupValues.getOrNull(1).orEmpty()) }
+            contentContainerRegex.findAll(cleaned).forEach { match ->
+                val startIdx = match.range.last + 1
+                val sliceEnd = (startIdx + 24_000).coerceAtMost(cleaned.length)
+                add(cleaned.substring(startIdx, sliceEnd))
+            }
+            imageContainerRegex.findAll(cleaned).forEach { match ->
+                val startIdx = match.range.last + 1
+                val sliceEnd = (startIdx + 2_500).coerceAtMost(cleaned.length)
+                add(cleaned.substring(startIdx, sliceEnd))
+            }
         }
         if (sections.isEmpty()) return emptyList()
 
@@ -330,16 +458,23 @@ class ArticleContentFetcher(
                     ?.takeIf { it.isNotBlank() }
                     ?.let { urls.add(it) }
             }
+            sourceTagRegex.findAll(section).forEach { sourceMatch ->
+                imgSrcSetRegex.find(sourceMatch.value)?.groupValues?.getOrNull(1)
+                    ?.split(",")
+                    ?.firstOrNull()
+                    ?.trim()
+                    ?.substringBefore(" ")
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { urls.add(it) }
+            }
         }
         return urls
     }
 
     private fun isSmallOrUiImgTag(tag: String): Boolean {
         val lower = tag.lowercase(Locale.ROOT)
-        if (lower.contains("avatar") || lower.contains("logo") ||
-            lower.contains("emoji") || lower.contains("wp-smiley") ||
-            lower.contains("icon") || lower.contains("badge")
-        ) {
+        if (uiImgNoiseRegex.containsMatchIn(lower)) {
             return true
         }
         val width = imgWidthRegex.find(tag)?.groupValues?.getOrNull(1)?.toIntOrNull()
@@ -613,7 +748,10 @@ class ArticleContentFetcher(
     }
 
     private fun resolveRelativeUrl(candidate: String, baseUrl: String): String? {
-        val unescaped = candidate.replace("&amp;", "&").trim()
+        val unescaped = candidate
+            .replace("&amp;", "&")
+            .trim()
+            .replace(" ", "%20")
         if (unescaped.isBlank()) return null
         val lower = unescaped.lowercase(Locale.ROOT)
         if (lower.startsWith("data:") || lower.startsWith("javascript:") || lower.startsWith("cid:")) {
@@ -623,6 +761,7 @@ class ArticleContentFetcher(
         if (unescaped.startsWith("//")) return "https:$unescaped"
         if (baseUrl.isBlank()) return null
         return runCatching { URI(baseUrl).resolve(unescaped).toString() }.getOrNull()
+            ?: baseUrl.toHttpUrlOrNull()?.resolve(unescaped)?.toString()
     }
 
     private fun isNonContentImage(url: String): Boolean {
@@ -631,7 +770,11 @@ class ArticleContentFetcher(
     }
 
     companion object {
-        private const val MAX_HTML_BYTES = 750_000
+        private const val MAX_HTML_BYTES = 2_500_000
+        private const val GOOGLE_CONSENT_COOKIE = "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg"
+        private val htmlCharsetHeaderRegex = Regex("""charset\s*=\s*["']?([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE)
+        private val metaCharsetRegex = Regex("""<meta\b[^>]*charset\s*=\s*["']?([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE)
+        private val metaContentCharsetRegex = Regex("""<meta\b[^>]*http-equiv\s*=\s*["']content-type["'][^>]*charset\s*=\s*([A-Za-z0-9._-]+)""", RegexOption.IGNORE_CASE)
 
         private val googleWrapperDomains = listOf(
             "news.google.com", "accounts.google.com", "support.google.com",
@@ -641,7 +784,7 @@ class ArticleContentFetcher(
         private val embeddedUrlRegex = Regex("""https?://[^\s"'<>\\^\x00-\x1f\x7f-\xff]+""")
         private val gnSignatureRegex = Regex("""data-n-a-sg\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
         private val gnTimestampRegex = Regex("""data-n-a-ts\s*=\s*["'](\d+)["']""", RegexOption.IGNORE_CASE)
-        private val gartUrlResRegex = Regex("""\[\s*\\"garturlres\\"\s*,\s*\\"(https?://[^"\\]+)\\"""")
+        private val gartUrlResRegex = Regex("""\[\s*\\?"garturlres\\?"\s*,\s*\\?"(https?://[^"\\]+)\\?"""")
         private val anchorHrefRegex = Regex("""<a\b[^>]*\bhref\s*=\s*["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
 
         private val metaRefreshRegex = Regex(
@@ -689,6 +832,10 @@ class ArticleContentFetcher(
             """<(div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:article[-_]?body|article[-_]?content|article[-_]?text|article[-_]?details|entry[-_]?content|post[-_]?content|post[-_]?body|post[-_]?text|single[-_]?content|story[-_]?body|story[-_]?content|news[-_]?details|news[-_]?body|news[-_]?content|detail[-_]?content|content[-_]?body|main[-_]?content|text[-_]?content|wp-block-post-content|td-post-content|field-item|\bprose\b)[^"']*["'][^>]*>""",
             RegexOption.IGNORE_CASE
         )
+        private val imageContainerRegex = Regex(
+            """<(div|figure)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:featured[-_]?image|post[-_]?thumb|post[-_]?image|article[-_]?image|article[-_]?img|news[-_]?img|news[-_]?image|main[-_]?image|hero[-_]?image)[^"']*["'][^>]*>""",
+            RegexOption.IGNORE_CASE
+        )
         private val paragraphTagRegex = Regex(
             """<p\b[^>]*>(.*?)</p>""",
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
@@ -697,16 +844,21 @@ class ArticleContentFetcher(
             """<img\b[^>]*>""",
             RegexOption.IGNORE_CASE
         )
+        private val sourceTagRegex = Regex(
+            """<source\b[^>]*>""",
+            RegexOption.IGNORE_CASE
+        )
         private val imgTagAttrRegex = Regex(
-            """\b(?:src|data-src|data-original|data-lazy-src)\s*=\s*["']([^"']+)["']""",
+            """\b(?:data-src|data-original|data-lazy-src|data-lazy|data-url|data-image|src)\s*=\s*["']([^"']+)["']""",
             RegexOption.IGNORE_CASE
         )
         private val imgSrcSetRegex = Regex(
-            """\bsrcset\s*=\s*["']([^"']+)["']""",
+            """\b(?:data-srcset|srcset)\s*=\s*["']([^"']+)["']""",
             RegexOption.IGNORE_CASE
         )
         private val imgWidthRegex = Regex("""\bwidth\s*=\s*["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
         private val imgHeightRegex = Regex("""\bheight\s*=\s*["']?(\d+)["']?""", RegexOption.IGNORE_CASE)
+        private val uiImgNoiseRegex = Regex("""(?:^|[^a-z0-9])(avatar|logo|emoji|wp-smiley|icon|icons|badge|badges)(?:[^a-z0-9]|$)""")
         private val blockBreakRegex = Regex(
             """<(?:br\s*/?|/(?:p|div|li|h[1-6]|blockquote|tr|article|section))>""",
             RegexOption.IGNORE_CASE
@@ -719,34 +871,44 @@ class ArticleContentFetcher(
             "categories", "tags", "ads", "banners", "social"
         )
         private val nonContentImageMarkers = listOf(
-            ".svg", ".ico", "1x1", "/pixel", "pixel.", "spacer.", "blank.gif",
+            "/1x1", "_1x1", "-1x1", "1x1.", "=1x1", "/pixel", "pixel.", "spacer.", "blank.gif",
             "transparent.", "favicon", "doubleclick.net", "scorecardresearch.com",
             "googlesyndication.com", "adservice.",
             "lh3.googleusercontent.com", "news.google.com", "gstatic.com",
-            "/logo", "logo.", "logo-", "-logo", "_logo", "site-logo", "brand-logo",
+            "/logo", "logo.", "logo-", "-logo", "_logo", "site-logo", "brand-logo", "logo_default", "default_logo",
             "placeholder", "no-image", "no_image", "noimage", "not-found",
             "default-img", "default_img", "default-image", "default_image",
-            "default-thumb", "og-default", "default-og", "fallback-img", "fallback.",
+            "default-thumb", "og-default", "default-og", "fb-default", "-default.", "_default.", "fallback-img", "fallback.",
             "/avatar", "avatar.", "gravatar.com", "s.w.org/images/core/emoji",
-            "/icons/", "icon-", "-icon.", "/badges/", "/badge"
+            "/icons/", "/icon-", "_icon.", "-icon.", "/badges/", "/badge"
         )
 
         fun isNonContentImage(url: String): Boolean {
             val lower = url.lowercase(Locale.ROOT)
+            val pathWithoutQuery = lower.substringBefore("?").substringBefore("#")
+            if (pathWithoutQuery.endsWith(".svg") || pathWithoutQuery.endsWith(".ico")) {
+                return true
+            }
             return nonContentImageMarkers.any { lower.contains(it) }
         }
 
         fun sanitizeArticleImageUrl(url: String?, allowLocalResource: Boolean = false): String? {
-            val trimmed = url?.trim()?.takeIf { it.isNotBlank() } ?: return null
+            val trimmed = url?.trim()
+                ?.replace("&amp;", "&")
+                ?.replace(" ", "%20")
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
             val lower = trimmed.lowercase(Locale.ROOT)
             if (lower == "null" || lower == "none" || lower == "undefined" || lower == "about:blank") {
                 return null
             }
-            val validScheme = lower.startsWith("https://") || lower.startsWith("http://") ||
-                (allowLocalResource && (lower.startsWith("android.resource://") || lower.startsWith("content://")))
+            val normalizedScheme = if (trimmed.startsWith("//")) "https:$trimmed" else trimmed
+            val normLower = normalizedScheme.lowercase(Locale.ROOT)
+            val validScheme = normLower.startsWith("https://") || normLower.startsWith("http://") ||
+                (allowLocalResource && (normLower.startsWith("android.resource://") || normLower.startsWith("content://")))
             if (!validScheme) return null
-            if (isNonContentImage(lower)) return null
-            return trimmed
+            if (isNonContentImage(normLower)) return null
+            return normalizedScheme
         }
         private val boilerplateMarkers = listOf(
             "جميع الحقوق محفوظة",

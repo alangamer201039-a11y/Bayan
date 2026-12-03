@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.remote.RssNewsService
@@ -82,7 +83,7 @@ class ExampleRobolectricTest {
   fun `Kurdish Sorani feeds include Rudaw Sorani, Kurdistan 24 Sorani, and KRG DMI`() {
     val kurdishBreaking = OfficialFeeds.feedsFor(NewsCategory.BREAKING, AppLanguage.KURDISH)
     assertTrue(kurdishBreaking.any { it.url.contains("rudaw.net/rss") })
-    assertTrue(kurdishBreaking.any { it.url.contains("kurdistan24.net/ckb/rss") })
+    assertTrue(kurdishBreaking.any { it.url.contains("kurdistan24.net/ckb/sitemap.xml") })
     assertTrue(kurdishBreaking.any { it.url.contains("gov.krd/ckb/rss") })
 
     val displayedKurdish = TrustedSources.displayedForLanguage(AppLanguage.KURDISH)
@@ -144,14 +145,25 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `official FEEDS contains INA and government sources across categories`() {
+  fun `official FEEDS contains approved official sources and permanently excludes removed ministries`() {
     val breakingFeeds = OfficialFeeds.FEEDS[NewsCategory.BREAKING].orEmpty()
     assertTrue(breakingFeeds.any { it.url.contains("ina.iq") })
-    assertTrue(breakingFeeds.any { it.url.contains("gov.iq") })
+    assertTrue(breakingFeeds.any { it.url.contains("alsabaah.iq") })
 
-    val (mofaTrust, mofaDomain) = TrustedSources.classify("وزارة الخارجية", "", "https://mofa.gov.iq/news/1")
-    assertEquals(SourceTrustLevel.OFFICIAL, mofaTrust)
-    assertEquals("mofa.gov.iq", mofaDomain)
+    val removedIds = setOf("industry", "zeraa", "moch", "moelc", "oil", "mofa", "cabinet", "goviq")
+    assertTrue(TrustedSources.all.none { it.id in removedIds })
+    assertTrue(TrustedSources.removedLegacyDomains.containsAll(
+      listOf("industry.gov.iq", "zeraa.gov.iq", "moch.gov.iq", "moelc.gov.iq", "oil.gov.iq", "mofa.gov.iq", "cabinet.iq", "gov.iq")
+    ))
+
+    val officialSources = TrustedSources.all.filter { it.trustLevel == SourceTrustLevel.OFFICIAL }
+    assertEquals(
+      setOf("ina", "alsabaah", "pmo", "parliament", "krg_dmi", "moedu", "mohesr", "mof", "cbi", "moh", "moi"),
+      officialSources.map { it.id }.toSet()
+    )
+
+    val (mofaTrust, _) = TrustedSources.classify("وزارة الخارجية", "", "https://mofa.gov.iq/news/1")
+    assertEquals(SourceTrustLevel.GENERAL, mofaTrust)
   }
 
   @Test
@@ -161,25 +173,31 @@ class ExampleRobolectricTest {
     assertEquals("أخبار المحافظات", NewsCategory.GOVERNORATES.labelAr)
 
     val holidayFeeds = OfficialFeeds.FEEDS[NewsCategory.HOLIDAYS].orEmpty()
-    assertTrue(holidayFeeds.any { it.url.contains("cabinet.iq") })
+    assertTrue(holidayFeeds.any { it.url.contains("pmo.iq") && it.url.contains("alsabaah.iq") })
     assertTrue(holidayFeeds.any { it.url.contains("epedu.gov.iq") && it.url.contains("moedu.gov.iq") })
 
     val decisionFeeds = OfficialFeeds.FEEDS[NewsCategory.DECISIONS_PROD].orEmpty()
-    assertTrue(decisionFeeds.any { it.url.contains("cabinet.iq") && it.url.contains("ina.iq") })
+    assertTrue(decisionFeeds.any { it.url.contains("pmo.iq") && it.url.contains("ina.iq") && it.url.contains("parliament.iq") })
     assertTrue(decisionFeeds.any {
-      it.url.contains("industry.gov.iq") &&
-        it.url.contains("zeraa.gov.iq") &&
-        it.url.contains("moelc.gov.iq")
+      it.url.contains("mohesr.gov.iq") &&
+        it.url.contains("mof.gov.iq") &&
+        it.url.contains("moh.gov.iq") &&
+        it.url.contains("moi.gov.iq")
     })
 
     val officialDomains = listOf(
-      "https://cabinet.iq/news/10",
+      "https://www.ina.iq/news/1",
+      "https://alsabaah.iq/news/2",
+      "https://pmo.iq/news/10",
+      "https://parliament.iq/news/11",
+      "https://gov.krd/news/12",
       "https://epedu.gov.iq/news/20",
       "https://moedu.gov.iq/news/21",
-      "https://industry.gov.iq/news/30",
-      "https://zeraa.gov.iq/news/40",
-      "https://moelc.gov.iq/news/50",
-      "https://moch.gov.iq/news/60"
+      "https://mohesr.gov.iq/news/30",
+      "https://mof.gov.iq/news/40",
+      "https://cbi.iq/news/50",
+      "https://moh.gov.iq/news/60",
+      "https://moi.gov.iq/news/70"
     )
     officialDomains.forEach { url ->
       val (trust, _) = TrustedSources.classify("مصدر إخباري", "", url)
@@ -396,11 +414,11 @@ class ExampleRobolectricTest {
     val unifiedBreaking = OfficialFeeds.unifiedFeedsFor(NewsCategory.BREAKING)
     assertTrue(unifiedBreaking.any { it.url.contains("ina.iq") })
     assertTrue(unifiedBreaking.any { it.url.contains("rudaw.net/rss") })
-    assertTrue(unifiedBreaking.any { it.url.contains("kurdistan24.net/ckb/rss") })
+    assertTrue(unifiedBreaking.any { it.url.contains("kurdistan24.net/ckb/sitemap.xml") })
     assertTrue(unifiedBreaking.any { it.url.contains("gov.krd/ckb/rss") })
 
     val unifiedHolidays = OfficialFeeds.unifiedFeedsFor(NewsCategory.HOLIDAYS)
-    assertTrue(unifiedHolidays.any { it.url.contains("cabinet.iq") })
+    assertTrue(unifiedHolidays.any { it.url.contains("pmo.iq") })
     assertTrue(unifiedHolidays.any { it.url.contains("epedu.gov.iq") })
     assertTrue(unifiedHolidays.any { it.url.contains("gov.krd/ckb/rss") })
   }
@@ -809,17 +827,17 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `AVA Media official source and Google News RSS feed are integrated across Kurdish and Arabic feeds`() {
+  fun `AVA Media verified source and Google News RSS feed are integrated across Kurdish and Arabic feeds`() {
     val ava = TrustedSources.all.find { it.id == "ava_media" }
     assertTrue(ava != null)
-    assertEquals(SourceTrustLevel.OFFICIAL, ava!!.trustLevel)
+    assertEquals(SourceTrustLevel.VERIFIED, ava!!.trustLevel)
     assertEquals("ava.news", ava.domain)
     assertEquals("https://news.google.com/rss/search?q=site:ava.news&hl=ckb&gl=IQ&ceid=IQ:ckb", ava.directRssUrl)
     assertEquals("آڤا ميديا (AVA Media)", ava.displayName(AppLanguage.ARABIC))
     assertEquals("ئاڤا میدیا (AVA Media)", ava.displayName(AppLanguage.KURDISH))
 
     val (trust, domain) = TrustedSources.classify("ئاڤا میدیا", "https://ava.news", "https://www.ava.news/ku/story/900")
-    assertEquals(SourceTrustLevel.OFFICIAL, trust)
+    assertEquals(SourceTrustLevel.VERIFIED, trust)
     assertEquals("ava.news", domain)
 
     val kurdishBreaking = OfficialFeeds.feedsFor(NewsCategory.BREAKING, AppLanguage.KURDISH)
@@ -853,7 +871,7 @@ class ExampleRobolectricTest {
     )
     assertEquals(1, parsed.size)
     assertEquals("ئاڤا میدیا (AVA Media)", parsed.first().source)
-    assertEquals(SourceTrustLevel.OFFICIAL, parsed.first().trustLevel)
+    assertEquals(SourceTrustLevel.VERIFIED, parsed.first().trustLevel)
     assertEquals("ava.news", parsed.first().sourceDomain)
     assertFalse(parsed.first().summary.contains("عرض التغطية الكاملة"))
   }
@@ -1221,5 +1239,790 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("nav_tab_saved").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_settings").assertIsDisplayed()
     composeTestRule.onNodeWithTag("nav_tab_sports").assertDoesNotExist()
+  }
+
+  @Test
+  fun `RssNewsService strips BOM preamble, parses rss2json, and falls back to CORS relay on HTTP 403`() {
+    val sampleXml = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0">
+        <channel>
+          <item>
+            <title>مجلس الوزراء العراقي يقر حزمة مشاريع جديدة في بغداد</title>
+            <link>https://www.ina.iq/news/901</link>
+            <pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate>
+            <description>أكد المتحدث الرسمي في بغداد أن الخطة تشمل مشاريع الكهرباء والخدمات.</description>
+          </item>
+        </channel>
+      </rss>
+    """.trimIndent()
+
+    // 1. BOM + whitespace preamble stripping
+    val service = RssNewsService()
+    val sanitized = service.sanitizeXmlPayload("\uFEFF  \n  <!-- comment -->\n$sampleXml")
+    assertTrue(sanitized.startsWith("<?xml"))
+    assertEquals(1, service.parseRssXml(sanitized, NewsCategory.DECISIONS_PROD).size)
+
+    // 2. HTML Cloudflare challenge rejected cleanly
+    assertEquals("", service.sanitizeXmlPayload("<!DOCTYPE html><html><title>Just a moment...</title></html>"))
+
+    // 3. Direct 403 triggers automatic fallback to api.rss2json.com relay
+    val rss2JsonPayload = """
+      {
+        "status": "ok",
+        "feed": {
+          "title": "وكالة الأنباء العراقية",
+          "link": "https://www.ina.iq"
+        },
+        "items": [
+          {
+            "title": "البصرة تفتتح رصيفاً تجارياً جديداً في ميناء الفاو",
+            "link": "https://www.ina.iq/news/902",
+            "pubDate": "2026-11-13 14:30:00",
+            "description": "مشروع وطني يعزز التجارة العراقية في البصرة وبغداد.",
+            "content": "<p>افتتحت وزارة النقل في البصرة المرحلة الجديدة من ميناء الفاو الكبير بحضور رسمي.</p>",
+            "thumbnail": "https://www.ina.iq/media/faw.jpg"
+          }
+        ]
+      }
+    """.trimIndent()
+
+    val mockClient = okhttp3.OkHttpClient.Builder()
+      .addInterceptor { chain ->
+        val reqUrl = chain.request().url.toString()
+        when {
+          reqUrl.startsWith("https://www.ina.iq/rss") -> {
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(403)
+              .message("Forbidden")
+              .body(okhttp3.ResponseBody.Companion.run { "Blocked".toResponseBody(null) })
+              .build()
+          }
+          reqUrl.contains("api.allorigins.win") -> {
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(502)
+              .message("Bad Gateway")
+              .body(okhttp3.ResponseBody.Companion.run { "".toResponseBody(null) })
+              .build()
+          }
+          reqUrl.contains("api.rss2json.com") -> {
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(200)
+              .message("OK")
+              .body(okhttp3.ResponseBody.Companion.run { rss2JsonPayload.toResponseBody(null) })
+              .build()
+          }
+          else -> {
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(404)
+              .message("Not Found")
+              .body(okhttp3.ResponseBody.Companion.run { "".toResponseBody(null) })
+              .build()
+          }
+        }
+      }
+      .build()
+
+    val fallbackService = RssNewsService(client = mockClient)
+    val inaSource = TrustedSources.all.first { it.id == "ina" }
+    val results = fallbackService.fetchAndParseEndpoint(
+      endpoint = com.example.model.FeedEndpoint(
+        url = "https://www.ina.iq/rss",
+        forcedSource = inaSource
+      ),
+      category = NewsCategory.ECONOMY,
+      language = AppLanguage.ARABIC
+    )
+    assertEquals(1, results.size)
+    assertEquals("البصرة تفتتح رصيفاً تجارياً جديداً في ميناء الفاو", results.first().title)
+    assertEquals("https://www.ina.iq/media/faw.jpg", results.first().imageUrl)
+    assertEquals(SourceTrustLevel.OFFICIAL, results.first().trustLevel)
+  }
+
+  @Test
+  fun `LocalNewsBackupStore saves and restores offline articles and NewsFeedScreen renders offline backup immediately`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val res = context.resourcesForLanguage(AppLanguage.ARABIC)
+    val prefs = context.getSharedPreferences("test_local_backup_${System.nanoTime()}", Context.MODE_PRIVATE)
+    val backupStore = com.example.data.local.LocalNewsBackupStore(prefs)
+
+    val cachedArticle = NewsArticle(
+      id = "cached_1",
+      categoryId = NewsCategory.GOVERNORATES.id,
+      isBreaking = false,
+      source = "وكالة الأنباء العراقية (واع)",
+      sourceDomain = "ina.iq",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = 1_763_000_000_000L,
+      title = "أخبار العراق المخزنة محلياً للعمل دون اتصال",
+      summary = "تظهر الأخبار فوراً من النسخة الاحتياطية المحلية عند انقطاع الإنترنت.",
+      fullContent = "فقرة كاملة محفوظة في التخزين المحلي.\n\nفقرة ثانية توضح استمرار القراءة دون شبكة.",
+      link = "https://www.ina.iq/news/1001",
+      isSaved = true,
+      languageCode = AppLanguage.ARABIC.code
+    )
+    val syncTimeMs = 1_763_005_000_000L
+    val restored = kotlinx.coroutines.runBlocking {
+      backupStore.saveSnapshot(listOf(cachedArticle), syncedAtMs = syncTimeMs)
+      backupStore.loadSnapshot()
+    }
+    assertEquals(syncTimeMs, restored.lastSyncEpochMs)
+    assertEquals(1, restored.articles.size)
+    assertEquals(cachedArticle.id, restored.articles.first().id)
+    assertEquals(cachedArticle.fullContent, restored.articles.first().fullContent)
+    assertTrue(restored.articles.first().isSaved)
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+        LocalAppLanguage provides AppLanguage.ARABIC,
+        LocalLocalizedResources provides res
+      ) {
+        BayanTheme {
+          com.example.ui.screens.NewsFeedScreen(
+            activeTab = com.example.model.BayanTab.HOME,
+            articles = restored.articles,
+            isLoading = false,
+            hasLoadError = false,
+            isOfflineBackupActive = true,
+            lastCacheUpdatedEpochMs = restored.lastSyncEpochMs,
+            searchQuery = "",
+            onRefresh = {},
+            onArticleClick = {},
+            onToggleSave = {}
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("offline_backup_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("offline_retry_button", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("featured_article_card_cached_1").assertIsDisplayed()
+  }
+
+  @Test
+  fun `NewsNotificationHelper filters Breaking vs Selected Governorate articles accurately and avoids duplicates`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val helper = com.example.data.notifications.NewsNotificationHelper(context)
+
+    val breakingArticle = NewsArticle(
+      id = "brk_1",
+      categoryId = NewsCategory.BREAKING.id,
+      isBreaking = true,
+      source = "وكالة الأنباء العراقية",
+      sourceDomain = "ina.iq",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = 1_763_000_000_000L,
+      title = "خبر عاجل من بغداد حول الطاقة",
+      summary = "تفاصيل التطور العاجل في العاصمة بغداد.",
+      link = "https://ina.iq/brk1"
+    )
+    val erbilArticle = NewsArticle(
+      id = "gov_erbil",
+      categoryId = NewsCategory.GOVERNORATES.id,
+      isBreaking = false,
+      source = "ئاڤا میدیا",
+      sourceDomain = "ava.news",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = 1_763_000_100_000L,
+      title = "پڕۆژەی نوێی خزمەتگوزاری لە هەولێر دەستی پێکرد",
+      summary = "ڕاگەیەندراوی پارێزگای هەولێر.",
+      link = "https://ava.news/erbil"
+    )
+    val ninawaArticle = NewsArticle(
+      id = "gov_ninawa",
+      categoryId = NewsCategory.GOVERNORATES.id,
+      isBreaking = false,
+      source = "الصباح",
+      sourceDomain = "alsabaah.iq",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = 1_763_000_200_000L,
+      title = "إنجاز جسر جديد في محافظة نينوى",
+      summary = "مشاريع الإعمار تتواصل في نينوى.",
+      link = "https://alsabaah.iq/ninawa"
+    )
+
+    val pool = listOf(breakingArticle, erbilArticle, ninawaArticle)
+
+    val breakingMatches = helper.filterEligibleArticles(
+      articles = pool,
+      scope = com.example.model.NotificationScope.BREAKING_ONLY,
+      selectedProvinceName = "أربيل",
+      alreadyNotifiedIds = emptySet()
+    )
+    assertEquals(listOf("brk_1"), breakingMatches.map { it.id })
+
+    val erbilMatches = helper.filterEligibleArticles(
+      articles = pool,
+      scope = com.example.model.NotificationScope.SELECTED_PROVINCE,
+      selectedProvinceName = "أربيل",
+      alreadyNotifiedIds = emptySet()
+    )
+    assertEquals(listOf("gov_erbil"), erbilMatches.map { it.id })
+
+    val ninawaMatches = helper.filterEligibleArticles(
+      articles = pool,
+      scope = com.example.model.NotificationScope.SELECTED_PROVINCE,
+      selectedProvinceName = "الموصل (نينوى)",
+      alreadyNotifiedIds = emptySet()
+    )
+    assertEquals(listOf("gov_ninawa"), ninawaMatches.map { it.id })
+
+    val dedupedMatches = helper.filterEligibleArticles(
+      articles = pool,
+      scope = com.example.model.NotificationScope.BREAKING_ONLY,
+      selectedProvinceName = "بغداد",
+      alreadyNotifiedIds = setOf("brk_1")
+    )
+    assertTrue(dedupedMatches.isEmpty())
+  }
+
+  @Test
+  fun `SettingsScreen renders notification toggle and Breaking vs Province scope controls`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val res = context.resourcesForLanguage(AppLanguage.ARABIC)
+    var selectedScope = com.example.model.NotificationScope.BREAKING_ONLY
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+        LocalAppLanguage provides AppLanguage.ARABIC,
+        LocalLocalizedResources provides res
+      ) {
+        BayanTheme {
+          com.example.ui.screens.SettingsScreen(
+            selectedProvince = "أربيل",
+            selectedLanguage = AppLanguage.ARABIC,
+            weather = null,
+            fontSize = com.example.model.ReadingFontSize.MEDIUM,
+            isDarkTheme = true,
+            verifiedSourcesOnly = true,
+            autoRefreshEnabled = true,
+            notificationsEnabled = true,
+            notificationScope = selectedScope,
+            onProvinceSelected = {},
+            onLanguageSelected = {},
+            onFontSizeSelected = {},
+            onThemeSelected = {},
+            onVerifiedSourcesToggle = {},
+            onAutoRefreshToggle = {},
+            onNotificationsToggle = {},
+            onNotificationScopeSelected = { selectedScope = it }
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("notifications_settings_card"))
+    composeTestRule.onNodeWithTag("notifications_settings_card").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("switch_notifications_enabled", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("notification_scope_province"))
+    composeTestRule.onNodeWithTag("notification_scope_breaking").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("notification_scope_province").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("notification_scope_province").assertTextContains("أربيل", substring = true)
+    composeTestRule.onNodeWithTag("notification_scope_province").performClick()
+    assertEquals(com.example.model.NotificationScope.SELECTED_PROVINCE, selectedScope)
+  }
+
+  @Test
+  fun `ArticleDetailSheet renders valid image without audio controls and hides frame when imageUrl missing`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val res = context.resourcesForLanguage(AppLanguage.ARABIC)
+
+    val articleWithImage = NewsArticle(
+      id = "detail_img_1",
+      categoryId = NewsCategory.GOVERNORATES.id,
+      isBreaking = false,
+      source = "وكالة الأنباء العراقية",
+      sourceDomain = "ina.iq",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = System.currentTimeMillis(),
+      title = "انطلاق أعمال تأهيل مطار البصرة الدولي",
+      summary = "تتضمن المرحلة الأولى تطوير صالات المسافرين والمدارج.",
+      fullContent = "تفاصيل الخبر الكاملة هنا.",
+      link = "https://ina.iq/basra",
+      imageUrl = "android.resource://${context.packageName}/${R.drawable.img_iraq_editorial_banner}"
+    )
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+        LocalAppLanguage provides AppLanguage.ARABIC,
+        LocalLocalizedResources provides res
+      ) {
+        BayanTheme {
+          com.example.ui.components.ArticleDetailSheet(
+            article = articleWithImage,
+            fontSize = com.example.model.ReadingFontSize.MEDIUM,
+            onDismiss = {},
+            onToggleSave = {}
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("sheet_audio_controls_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("sheet_listen_play_button").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("sheet_article_image", useUnmergedTree = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `RssNewsService and ArticleContentFetcher extract direct image tags, extensionless CDN media, spaces, og_image_url, and news-details imgs`() {
+    val rss = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+        <channel>
+          <item>
+            <title>افتتاح جسر جديد في بغداد</title>
+            <link>https://www.ina.iq/news/77</link>
+            <image>https://www.ina.iq/uploads/baghdad bridge.jpg</image>
+            <description>خبر عراقي رسمي في بغداد.</description>
+          </item>
+          <item>
+            <title>وزارة التربية تحدد موعد النتائج في العراق</title>
+            <link>https://epedu.gov.iq/news/88</link>
+            <media:content url="https://cdn.epedu.gov.iq/media/get?id=5512" />
+            <description>بيان رسمي من وزارة التربية في العراق.</description>
+          </item>
+          <item>
+            <title>مشروع طاقة متجددة في أربيل</title>
+            <link>https://www.kurdistan24.net/ar/story/12</link>
+            <description>&lt;picture&gt;&lt;source srcset="https://www.kurdistan24.net/uploads/11x14/silicon-plant.webp 800w" /&gt;&lt;/picture&gt;&lt;p&gt;تفاصيل المشروع في إقليم كردستان العراق.&lt;/p&gt;</description>
+          </item>
+        </channel>
+      </rss>
+    """.trimIndent()
+
+    val parsed = RssNewsService().parseRssXml(rss, NewsCategory.DECISIONS_PROD)
+    assertEquals(3, parsed.size)
+    assertEquals("https://www.ina.iq/uploads/baghdad%20bridge.jpg", parsed[0].imageUrl)
+    assertEquals("https://cdn.epedu.gov.iq/media/get?id=5512", parsed[1].imageUrl)
+    assertEquals("https://www.kurdistan24.net/uploads/11x14/silicon-plant.webp", parsed[2].imageUrl)
+
+    val fetcher = com.example.data.remote.ArticleContentFetcher()
+    val htmlOgUrl = """
+      <html>
+        <head><meta property="og:image:url" content="https://www.ina.iq/uploads/photo 2026.jpg" /></head>
+        <body><article><p>أعلنت الحكومة العراقية اليوم حزمة مشاريع جديدة في المحافظات.</p></article></body>
+      </html>
+    """.trimIndent()
+    val extOgUrl = fetcher.extractFromHtml(htmlOgUrl, baseUrl = "https://www.ina.iq/news/1")
+    assertEquals("https://www.ina.iq/uploads/photo%202026.jpg", extOgUrl?.imageUrl)
+
+    val htmlNewsDetails = """
+      <html>
+        <body>
+          <div class="news-details">
+            <img data-src="/uploads/11x14/silicon-chip-photo.jpg" />
+            <p>تفاصيل الخبر الكاملة حول تطوير البنية التحتية في البصرة وبغداد.</p>
+          </div>
+        </body>
+      </html>
+    """.trimIndent()
+    val extDetails = fetcher.extractFromHtml(htmlNewsDetails, baseUrl = "https://alsumaria.tv/news/55")
+    assertEquals("https://alsumaria.tv/uploads/11x14/silicon-chip-photo.jpg", extDetails?.imageUrl)
+  }
+
+  @Test
+  fun `fetchCategoriesProgressively upgrades article with image when later source delivers image for same news`() {
+    val mockClient = okhttp3.OkHttpClient.Builder()
+      .addInterceptor { chain ->
+        val url = chain.request().url.toString()
+        val body = when {
+          url.contains("ina.iq/rss.xml") -> """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0"><channel><item>
+              <title>مجلس النواب العراقي يصوت على قانون الخدمات</title>
+              <link>https://www.ina.iq/news/900</link>
+              <description>تصويت في البرلمان العراقي في بغداد.</description>
+            </item></channel></rss>
+          """.trimIndent()
+          url.contains("alsabaah.iq/rss.xml") -> {
+            Thread.sleep(100L)
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><item>
+              <title>مجلس النواب العراقي يصوت على قانون الخدمات</title>
+              <link>https://alsabaah.iq/news/900</link>
+              <media:content url="https://alsabaah.iq/uploads/parliament.jpg" medium="image" />
+              <description>تصويت في البرلمان العراقي في بغداد.</description>
+            </item></channel></rss>
+            """.trimIndent()
+          }
+          else -> "<rss version=\"2.0\"><channel></channel></rss>"
+        }
+        okhttp3.Response.Builder()
+          .request(chain.request())
+          .protocol(okhttp3.Protocol.HTTP_1_1)
+          .code(200)
+          .message("OK")
+          .body(okhttp3.ResponseBody.Companion.run { body.toResponseBody(null) })
+          .build()
+      }
+      .build()
+
+    val service = RssNewsService(client = mockClient)
+    val collected = mutableListOf<NewsArticle>()
+    kotlinx.coroutines.runBlocking {
+      service.fetchCategoriesProgressively(
+        categories = listOf(NewsCategory.BREAKING),
+        verifiedSourcesOnly = true,
+        language = AppLanguage.ARABIC,
+        sourceTimeoutMs = 1500L,
+        fastSourcesThreshold = 2
+      ).collect { batch ->
+        collected.addAll(batch.articles)
+      }
+    }
+
+    val deduped = RssNewsService.deduplicateArticles(collected)
+    assertTrue(deduped.any { it.title == "مجلس النواب العراقي يصوت على قانون الخدمات" && it.imageUrl == "https://alsabaah.iq/uploads/parliament.jpg" })
+  }
+
+  @Test
+  fun `deduplicateArticles removes duplicate titles and canonical URLs while retaining richer entries`() {
+    val basic = NewsArticle(
+      id = "dup_1",
+      categoryId = NewsCategory.BREAKING.id,
+      isBreaking = true,
+      source = "شفق نيوز",
+      sourceDomain = "shafaq.com",
+      trustLevel = SourceTrustLevel.VERIFIED,
+      publishedEpochMs = 1_763_000_000_000L,
+      title = "بغداد تطلق خطة تطوير الكهرباء الوطنية!",
+      summary = "تفاصيل الخطة في بغداد.",
+      link = "https://www.shafaq.com/ar/news/100/",
+      imageUrl = null
+    )
+    val richer = NewsArticle(
+      id = "dup_2",
+      categoryId = NewsCategory.BREAKING.id,
+      isBreaking = true,
+      source = "وكالة الأنباء العراقية (واع)",
+      sourceDomain = "ina.iq",
+      trustLevel = SourceTrustLevel.OFFICIAL,
+      publishedEpochMs = 1_763_000_100_000L,
+      title = "بغداد تطلق خطة تطوير الكهرباء الوطنية",
+      summary = "أطلقت الجهات الرسمية خطة شاملة لتطوير الشبكة الوطنية.",
+      fullContent = "نص الخبر الكامل مع تفاصيل المشاريع الجديدة في بغداد والمحافظات.",
+      link = "https://ina.iq/news/100",
+      imageUrl = "https://ina.iq/media/power.jpg"
+    )
+    val sameUrl = basic.copy(
+      id = "dup_3",
+      title = "عنوان مختلف لنفس الرابط",
+      link = "http://shafaq.com/ar/news/100#top"
+    )
+
+    val deduped = RssNewsService.deduplicateArticles(listOf(basic, richer, sameUrl))
+    assertEquals(1, deduped.size)
+    assertEquals("dup_2", deduped.first().id)
+    assertEquals("https://ina.iq/media/power.jpg", deduped.first().imageUrl)
+  }
+
+  @Test
+  fun `RssNewsService enforces 4s timeout, respects disabled sources, and emits fast 3 sources before trailing sources`() {
+    assertEquals(4000L, RssNewsService.SOURCE_TIMEOUT_MS)
+    assertEquals(3, RssNewsService.FAST_SOURCES_THRESHOLD)
+
+    val filteredFeeds = OfficialFeeds.unifiedFeedsFor(
+      NewsCategory.BREAKING,
+      disabledSourceIds = setOf("ava_media", "skynews")
+    )
+    assertTrue(filteredFeeds.none { it.forcedSource?.id == "ava_media" || it.forcedSource?.id == "skynews" })
+    assertTrue(filteredFeeds.any { it.forcedSource?.id == "ina" })
+
+    val mockClient = okhttp3.OkHttpClient.Builder()
+      .addInterceptor { chain ->
+        val url = chain.request().url.toString()
+        val xmlFor = { title: String, link: String ->
+          """
+          <?xml version="1.0" encoding="UTF-8"?>
+          <rss version="2.0"><channel><item>
+            <title>$title</title>
+            <link>$link</link>
+            <description>تفاصيل رسمية من العراق وبغداد.</description>
+          </item></channel></rss>
+          """.trimIndent()
+        }
+        when {
+          url.contains("ina.iq/rss.xml") -> okhttp3.Response.Builder()
+            .request(chain.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .body(okhttp3.ResponseBody.Companion.run {
+              xmlFor("خبر سريع من واع بغداد", "https://www.ina.iq/1").toResponseBody(null)
+            })
+            .build()
+          url.contains("alsabaah.iq/rss.xml") -> okhttp3.Response.Builder()
+            .request(chain.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .body(okhttp3.ResponseBody.Companion.run {
+              xmlFor("خبر سريع من الصباح بغداد", "https://alsabaah.iq/2").toResponseBody(null)
+            })
+            .build()
+          url.contains("rudawarabia.net/rss") -> okhttp3.Response.Builder()
+            .request(chain.request())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .body(okhttp3.ResponseBody.Companion.run {
+              xmlFor("خبر سريع من رووداو أربيل", "https://rudawarabia.net/3").toResponseBody(null)
+            })
+            .build()
+          url.contains("kurdistan24.net/ar/sitemap.xml") -> {
+            Thread.sleep(180L)
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(200)
+              .message("OK")
+              .body(okhttp3.ResponseBody.Companion.run {
+                xmlFor("خبر متدرج من كوردستان 24 العراق", "https://kurdistan24.net/4").toResponseBody(null)
+              })
+              .build()
+          }
+          else -> {
+            Thread.sleep(500L)
+            okhttp3.Response.Builder()
+              .request(chain.request())
+              .protocol(okhttp3.Protocol.HTTP_1_1)
+              .code(504)
+              .message("Gateway Timeout")
+              .body(okhttp3.ResponseBody.Companion.run { "".toResponseBody(null) })
+              .build()
+          }
+        }
+      }
+      .build()
+
+    val service = RssNewsService(client = mockClient)
+    val emittedBatches = mutableListOf<com.example.data.remote.ProgressiveFeedBatch>()
+    kotlinx.coroutines.runBlocking {
+      service.fetchCategoriesProgressively(
+        categories = listOf(NewsCategory.BREAKING),
+        verifiedSourcesOnly = true,
+        language = AppLanguage.ARABIC,
+        sourceTimeoutMs = 350L,
+        fastSourcesThreshold = 3
+      ).collect { batch ->
+        emittedBatches.add(batch)
+      }
+    }
+
+    assertTrue(emittedBatches.any { it.fastBatchCompleted })
+    val allTitles = emittedBatches.flatMap { it.articles }.map { it.title }
+    assertTrue(allTitles.contains("خبر سريع من واع بغداد"))
+    assertTrue(allTitles.contains("خبر سريع من الصباح بغداد"))
+    assertTrue(allTitles.contains("خبر سريع من رووداو أربيل"))
+    assertTrue(allTitles.contains("خبر متدرج من كوردستان 24 العراق"))
+  }
+
+  @Test
+  fun `SettingsScreen renders per-source toggles, updates enabled counter, and calls enableAllSources`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val res = context.resourcesForLanguage(AppLanguage.ARABIC)
+    var toggledSource: Pair<String, Boolean>? = null
+    var enabledAllClicked = false
+
+    composeTestRule.setContent {
+      CompositionLocalProvider(
+        LocalAppLanguage provides AppLanguage.ARABIC,
+        LocalLocalizedResources provides res
+      ) {
+        BayanTheme {
+          com.example.ui.screens.SettingsScreen(
+            selectedProvince = "بغداد",
+            selectedLanguage = AppLanguage.ARABIC,
+            weather = null,
+            fontSize = com.example.model.ReadingFontSize.MEDIUM,
+            isDarkTheme = true,
+            verifiedSourcesOnly = true,
+            autoRefreshEnabled = true,
+            disabledSourceIds = setOf("bbc"),
+            onSourceToggle = { id, enabled -> toggledSource = id to enabled },
+            onEnableAllSources = { enabledAllClicked = true },
+            onProvinceSelected = {},
+            onLanguageSelected = {},
+            onFontSizeSelected = {},
+            onThemeSelected = {},
+            onVerifiedSourcesToggle = {},
+            onAutoRefreshToggle = {}
+          )
+        }
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("sources_enabled_count_badge"))
+    composeTestRule.onNodeWithTag("sources_enabled_count_badge").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("enable_all_sources_button").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("enable_all_sources_button").performClick()
+    assertTrue(enabledAllClicked)
+
+    composeTestRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("source_card_ina"))
+    composeTestRule.onNodeWithTag("switch_source_ina", useUnmergedTree = true).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("source_card_ina").performClick()
+    assertEquals("ina" to false, toggledSource)
+  }
+
+  @Test
+  fun `RssNewsService parses Google News XML sitemap with dates and images cleanly`() {
+    val sitemapXml = """
+      <?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+              xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
+              xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+        <url>
+          <loc>https://www.kurdistan24.net/ar/story/98765</loc>
+          <news:news>
+            <news:publication>
+              <news:name>كوردستان 24</news:name>
+              <news:language>ar</news:language>
+            </news:publication>
+            <news:publication_date>2026-12-03T06:15:00+03:00</news:publication_date>
+            <news:title>افتتاح طريق استراتيجي جديد في أربيل والعراق</news:title>
+          </news:news>
+          <image:image>
+            <image:loc>https://d2wqffb2bc8st5.cloudfront.net/images/erbil_highway.jpg</image:loc>
+          </image:image>
+        </url>
+      </urlset>
+    """.trimIndent()
+
+    val service = RssNewsService()
+    val sanitized = service.sanitizeXmlPayload(sitemapXml)
+    assertTrue(sanitized.contains("<urlset"))
+
+    val parsed = service.parseRssXml(
+      xml = sanitized,
+      category = NewsCategory.BREAKING,
+      forcedSource = TrustedSources.all.first { it.id == "kurdistan24" },
+      language = AppLanguage.ARABIC
+    )
+    assertEquals(1, parsed.size)
+    assertEquals("افتتاح طريق استراتيجي جديد في أربيل والعراق", parsed.first().title)
+    assertEquals("https://www.kurdistan24.net/ar/story/98765", parsed.first().link)
+    assertEquals("https://d2wqffb2bc8st5.cloudfront.net/images/erbil_highway.jpg", parsed.first().imageUrl)
+  }
+
+  @Test
+  fun `ArticleContentFetcher unwraps over-1MB Google News HTML via batchexecute and rejects default brand images`() {
+    assertNull(com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl("https://www.alsumaria.tv/assets/fb-default.jpg"))
+    assertNull(com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl("https://www.kurdistan24.net/k24_logo_default.jpg"))
+    assertEquals(
+      "https://ina.iq/uploads/posts/baghdad_live.jpg",
+      com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl("https://ina.iq/uploads/posts/baghdad_live.jpg")
+    )
+
+    val largePadding = "<!-- " + "x".repeat(950_000) + " -->"
+    val mockClient = okhttp3.OkHttpClient.Builder()
+      .addInterceptor { chain ->
+        val req = chain.request()
+        val url = req.url.toString()
+        val bodyStr = when {
+          url.startsWith("https://news.google.com/articles/") -> {
+            assertTrue(req.header("Cookie").orEmpty().contains("SOCS="))
+            "<html><head></head><body>$largePadding<c-wiz data-n-a-sg=\"SIG_TEST_99\" data-n-a-ts=\"1796280000\"></c-wiz></body></html>"
+          }
+          url.contains("news.google.com/_/DotsSplashUi/data/batchexecute") -> {
+            """[["wrb.fr","Fbv4je","[\"garturlres\",\"https://ina.iq/ar/local/281429-.html\",1]"]]"""
+          }
+          url == "https://ina.iq/ar/local/281429-.html" -> {
+            """
+            <html>
+              <head>
+                <meta property="og:image" content="https://ina.iq/uploads/posts/281429_real.jpg" />
+              </head>
+              <body>
+                <article><p>أعلنت وكالة الأنباء العراقية اليوم إطلاق مشروع خدمي واسع في العاصمة بغداد والمحافظات.</p></article>
+              </body>
+            </html>
+            """.trimIndent()
+          }
+          else -> ""
+        }
+        val contentType = if (url.contains("batchexecute")) "application/json" else "text/html"
+        okhttp3.Response.Builder()
+          .request(req)
+          .protocol(okhttp3.Protocol.HTTP_1_1)
+          .code(if (bodyStr.isBlank()) 404 else 200)
+          .message(if (bodyStr.isBlank()) "Not Found" else "OK")
+          .header("Content-Type", contentType)
+          .body(okhttp3.ResponseBody.Companion.run { bodyStr.toResponseBody(null) })
+          .build()
+      }
+      .build()
+
+    val fetcher = com.example.data.remote.ArticleContentFetcher(client = mockClient)
+    val extracted = kotlinx.coroutines.runBlocking {
+      fetcher.fetchFullArticle(
+        articleUrl = "https://news.google.com/rss/articles/AU_yqLT0KEN_999?oc=5",
+        titleHint = "مشروع خدمي في بغداد"
+      )
+    }
+
+    assertTrue(extracted != null)
+    assertEquals("https://ina.iq/uploads/posts/281429_real.jpg", extracted!!.imageUrl)
+    assertTrue(extracted.fullText.contains("مشروع خدمي واسع"))
+  }
+
+  @Test
+  fun `ArticleDao updateArticleImageIfMissing updates null image without overwriting existing image`() = kotlinx.coroutines.runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val db = androidx.room.Room.inMemoryDatabaseBuilder(
+      context,
+      com.example.data.local.BayanDatabase::class.java
+    ).allowMainThreadQueries().build()
+
+    try {
+      val dao = db.articleDao()
+      val withoutImg = com.example.data.local.ArticleEntity.fromDomain(
+        NewsArticle(
+          id = "img_upd_1",
+          categoryId = NewsCategory.BREAKING.id,
+          isBreaking = true,
+          source = "واع",
+          publishedEpochMs = 1_796_280_000_000L,
+          title = "خبر عاجل في بغداد",
+          summary = "تفاصيل الخبر.",
+          link = "https://ina.iq/1",
+          imageUrl = null
+        )
+      )
+      val withImg = com.example.data.local.ArticleEntity.fromDomain(
+        NewsArticle(
+          id = "img_upd_2",
+          categoryId = NewsCategory.BREAKING.id,
+          isBreaking = true,
+          source = "واع",
+          publishedEpochMs = 1_796_280_000_000L,
+          title = "خبر ثانٍ في البصرة",
+          summary = "تفاصيل ثانية.",
+          link = "https://ina.iq/2",
+          imageUrl = "https://ina.iq/existing.jpg"
+        )
+      )
+      dao.upsertArticles(listOf(withoutImg, withImg))
+      dao.updateArticleImageIfMissing("img_upd_1", "https://ina.iq/resolved.jpg")
+      dao.updateArticleImageIfMissing("img_upd_2", "https://ina.iq/should_not_overwrite.jpg")
+
+      val stored = dao.getArticlesByIds(listOf("img_upd_1", "img_upd_2")).associateBy { it.id }
+      assertEquals("https://ina.iq/resolved.jpg", stored["img_upd_1"]?.imageUrl)
+      assertEquals("https://ina.iq/existing.jpg", stored["img_upd_2"]?.imageUrl)
+    } finally {
+      db.close()
+    }
   }
 }

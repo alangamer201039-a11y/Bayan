@@ -83,11 +83,10 @@ object IraqRelevanceFilter {
     )
 
     private val strictlyIraqiGovDomains = setOf(
-        "pmo.iq", "cabinet.iq", "gov.iq", "mofa.gov.iq", "moi.gov.iq",
-        "oil.gov.iq", "cbi.iq", "parliament.iq", "moc.gov.iq", "moys.gov.iq",
-        "mof.gov.iq", "mohesr.gov.iq", "epedu.gov.iq", "moedu.gov.iq",
-        "industry.gov.iq", "zeraa.gov.iq", "moelc.gov.iq", "moch.gov.iq", "moh.gov.iq",
-        "gov.krd", "cabinet.gov.krd", "krg.org"
+        "pmo.iq", "parliament.iq",
+        "gov.krd", "cabinet.gov.krd", "krg.org",
+        "epedu.gov.iq", "moedu.gov.iq", "mohesr.gov.iq",
+        "mof.gov.iq", "cbi.iq", "moh.gov.iq", "moi.gov.iq"
     )
 
     fun isRelatedToIraq(
@@ -109,6 +108,7 @@ object IraqRelevanceFilter {
 
 object TrustedSources {
     val all: List<TrustedSource> = listOf(
+        // --- 11 Official Sources (الرسمية المعتمدة) ---
         TrustedSource(
             id = "ina",
             nameAr = "وكالة الأنباء العراقية (واع)",
@@ -119,9 +119,34 @@ object TrustedSources {
             directRssUrl = "https://www.ina.iq/rss.xml"
         ),
         TrustedSource(
+            id = "alsabaah",
+            nameAr = "جريدة الصباح الرسمية",
+            nameCkb = "ڕۆژنامەی سەباحی فەرمی",
+            domain = "alsabaah.iq",
+            trustLevel = SourceTrustLevel.OFFICIAL,
+            aliases = listOf("الصباح", "جريدة الصباح", "alsabaah.iq"),
+            directRssUrl = "https://alsabaah.iq/rss.xml"
+        ),
+        TrustedSource(
+            id = "pmo",
+            nameAr = "المكتب الإعلامي لرئيس الوزراء",
+            nameCkb = "نووسینگەی ڕاگەیاندنی سەرۆک وەزیران",
+            domain = "pmo.iq",
+            trustLevel = SourceTrustLevel.OFFICIAL,
+            aliases = listOf("رئيس مجلس الوزراء", "المكتب الإعلامي لرئيس الوزراء", "pmo.iq")
+        ),
+        TrustedSource(
+            id = "parliament",
+            nameAr = "مجلس النواب العراقي",
+            nameCkb = "ئەنجومەنی نوێنەرانی عێراق",
+            domain = "parliament.iq",
+            trustLevel = SourceTrustLevel.OFFICIAL,
+            aliases = listOf("مجلس النواب", "parliament.iq")
+        ),
+        TrustedSource(
             id = "krg_dmi",
-            nameAr = "دائرة الإعلام (حكومة إقليم كردستان)",
-            nameCkb = "فەرمانگەی میدیا و زانیاری (KRG)",
+            nameAr = "دائرة الإعلام — حكومة إقليم كردستان",
+            nameCkb = "فەرمانگەی میدیا و زانیاری — حکومەتی هەرێم",
             domain = "gov.krd",
             trustLevel = SourceTrustLevel.OFFICIAL,
             aliases = listOf(
@@ -137,22 +162,6 @@ object TrustedSources {
             directRssUrl = "https://gov.krd/ckb/rss"
         ),
         TrustedSource(
-            id = "cabinet",
-            nameAr = "الأمانة العامة لمجلس الوزراء",
-            nameCkb = "ئەمیندارێتی گشتی ئەنجومەنی وەزیران",
-            domain = "cabinet.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("الأمانة العامة لمجلس الوزراء", "مجلس الوزراء", "cabinet.iq")
-        ),
-        TrustedSource(
-            id = "pmo",
-            nameAr = "المكتب الإعلامي لرئيس الوزراء",
-            nameCkb = "نووسینگەی ڕاگەیاندنی سەرۆک وەزیران",
-            domain = "pmo.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("رئيس مجلس الوزراء", "المكتب الإعلامي لرئيس الوزراء", "pmo.iq")
-        ),
-        TrustedSource(
             id = "moedu",
             nameAr = "وزارة التربية العراقية",
             nameCkb = "وەزارەتی پەروەردەی عێراق",
@@ -161,61 +170,12 @@ object TrustedSources {
             aliases = listOf("وزارة التربية", "التربية العراقية", "وەزارەتی پەروەردە", "epedu.gov.iq", "moedu.gov.iq")
         ),
         TrustedSource(
-            id = "alsabaah",
-            nameAr = "جريدة الصباح الرسمية",
-            nameCkb = "ڕۆژنامەی سەباحی فەرمی",
-            domain = "alsabaah.iq",
+            id = "mohesr",
+            nameAr = "وزارة التعليم العالي",
+            nameCkb = "وەزارەتی خوێندنی باڵا",
+            domain = "mohesr.gov.iq",
             trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("الصباح", "جريدة الصباح", "alsabaah.iq"),
-            directRssUrl = "https://alsabaah.iq/rss.xml"
-        ),
-        TrustedSource(
-            id = "industry",
-            nameAr = "وزارة الصناعة والمعادن",
-            nameCkb = "وەزارەتی پیشەسازی و کانزاکان",
-            domain = "industry.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة الصناعة", "الصناعة والمعادن", "industry.gov.iq")
-        ),
-        TrustedSource(
-            id = "moelc",
-            nameAr = "وزارة الكهرباء العراقية",
-            nameCkb = "وەزارەتی کارەبای عێراق",
-            domain = "moelc.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة الكهرباء", "moelc.gov.iq")
-        ),
-        TrustedSource(
-            id = "zeraa",
-            nameAr = "وزارة الزراعة العراقية",
-            nameCkb = "وەزارەتی کشتوکاڵی عێراق",
-            domain = "zeraa.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة الزراعة", "zeraa.gov.iq")
-        ),
-        TrustedSource(
-            id = "moch",
-            nameAr = "وزارة الإعمار والإسكان",
-            nameCkb = "وەزارەتی ئاوەدانکردنەوە و نیشتەجێکردن",
-            domain = "moch.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة الإعمار", "الإعمار والإسكان", "moch.gov.iq")
-        ),
-        TrustedSource(
-            id = "oil",
-            nameAr = "وزارة النفط العراقية",
-            nameCkb = "وەزارەتی نەوتی عێراق",
-            domain = "oil.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة النفط", "oil.gov.iq")
-        ),
-        TrustedSource(
-            id = "cbi",
-            nameAr = "البنك المركزي العراقي",
-            nameCkb = "بانکی ناوەندی عێراق",
-            domain = "cbi.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("البنك المركزي العراقي", "cbi.iq")
+            aliases = listOf("التعليم العالي", "mohesr.gov.iq")
         ),
         TrustedSource(
             id = "mof",
@@ -224,6 +184,14 @@ object TrustedSources {
             domain = "mof.gov.iq",
             trustLevel = SourceTrustLevel.OFFICIAL,
             aliases = listOf("وزارة المالية", "mof.gov.iq")
+        ),
+        TrustedSource(
+            id = "cbi",
+            nameAr = "البنك المركزي العراقي",
+            nameCkb = "بانکی ناوەندی عێراق",
+            domain = "cbi.iq",
+            trustLevel = SourceTrustLevel.OFFICIAL,
+            aliases = listOf("البنك المركزي العراقي", "cbi.iq")
         ),
         TrustedSource(
             id = "moh",
@@ -241,87 +209,8 @@ object TrustedSources {
             trustLevel = SourceTrustLevel.OFFICIAL,
             aliases = listOf("وزارة الداخلية", "moi.gov.iq")
         ),
-        TrustedSource(
-            id = "mofa",
-            nameAr = "وزارة الخارجية العراقية",
-            nameCkb = "وەزارەتی دەرەوەی عێراق",
-            domain = "mofa.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("وزارة الخارجية", "mofa.gov.iq")
-        ),
-        TrustedSource(
-            id = "mohesr",
-            nameAr = "وزارة التعليم العالي",
-            nameCkb = "وەزارەتی خوێندنی باڵا",
-            domain = "mohesr.gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("التعليم العالي", "mohesr.gov.iq")
-        ),
-        TrustedSource(
-            id = "parliament",
-            nameAr = "مجلس النواب العراقي",
-            nameCkb = "ئەنجومەنی نوێنەرانی عێراق",
-            domain = "parliament.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("مجلس النواب", "parliament.iq")
-        ),
-        TrustedSource(
-            id = "goviq",
-            nameAr = "بوابة الحكومة العراقية",
-            nameCkb = "دەروازەی حکومەتی عێراق",
-            domain = "gov.iq",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("الحكومة العراقية", "gov.iq", "moc.gov.iq", "moys.gov.iq")
-        ),
-        TrustedSource(
-            id = "rudaw_sorani",
-            nameAr = "شبكة رووداو (كردي سوراني)",
-            nameCkb = "تۆڕی میدیایی ڕووداو (سۆرانی)",
-            domain = "rudaw.net",
-            trustLevel = SourceTrustLevel.VERIFIED,
-            aliases = listOf("ڕووداو", "تۆڕی میدیایی ڕووداو", "rudaw.net"),
-            directRssUrl = "https://www.rudaw.net/rss",
-            languageScope = AppLanguage.KURDISH
-        ),
-        TrustedSource(
-            id = "kurdistan24_sorani",
-            nameAr = "كوردستان 24 (كردي سوراني)",
-            nameCkb = "کوردستان ٢٤ (سۆرانی)",
-            domain = "kurdistan24.net",
-            trustLevel = SourceTrustLevel.VERIFIED,
-            aliases = listOf("کوردستان ٢٤", "کوردستان 24", "kurdistan24.net/ckb"),
-            directRssUrl = "https://www.kurdistan24.net/ckb/rss",
-            languageScope = AppLanguage.KURDISH
-        ),
-        TrustedSource(
-            id = "ava_media",
-            nameAr = "آڤا ميديا (AVA Media)",
-            nameCkb = "ئاڤا میدیا (AVA Media)",
-            domain = "ava.news",
-            trustLevel = SourceTrustLevel.OFFICIAL,
-            aliases = listOf("ava media", "ava news", "ava.news", "آڤا ميديا", "ئاڤا میدیا", "ئاڤا", "آفا ميديا"),
-            directRssUrl = "https://news.google.com/rss/search?q=site:ava.news&hl=ckb&gl=IQ&ceid=IQ:ckb"
-        ),
-        TrustedSource(
-            id = "rudaw",
-            nameAr = "شبكة رووداو الإعلامية (عربي)",
-            nameCkb = "تۆڕی میدیایی ڕووداو (عەرەبی)",
-            domain = "rudawarabia.net",
-            trustLevel = SourceTrustLevel.VERIFIED,
-            aliases = listOf("رووداو", "شبكة رووداو", "رووداو عربية", "rudaw", "rudawarabia.net"),
-            directRssUrl = "https://www.rudawarabia.net/rss",
-            languageScope = AppLanguage.ARABIC
-        ),
-        TrustedSource(
-            id = "kurdistan24",
-            nameAr = "كوردستان 24 (عربي)",
-            nameCkb = "کوردستان ٢٤ (عەرەبی)",
-            domain = "kurdistan24.net",
-            trustLevel = SourceTrustLevel.VERIFIED,
-            aliases = listOf("كوردستان 24", "كردستان 24", "مؤسسة كوردستان 24", "kurdistan24", "kurdistan 24"),
-            directRssUrl = "https://www.kurdistan24.net/ar/rss",
-            languageScope = AppLanguage.ARABIC
-        ),
+
+        // --- Verified Sources (الموثوقة المعتمدة) ---
         TrustedSource(
             id = "shafaq",
             nameAr = "شفق نيوز",
@@ -339,6 +228,46 @@ object TrustedSources {
             trustLevel = SourceTrustLevel.VERIFIED,
             aliases = listOf("السومرية", "السومرية نيوز", "alsumaria"),
             languageScope = AppLanguage.ARABIC
+        ),
+        TrustedSource(
+            id = "rudaw",
+            nameAr = "شبكة رووداو الإعلامية (عربي)",
+            nameCkb = "تۆڕی میدیایی ڕووداو (عەرەبی)",
+            domain = "rudawarabia.net",
+            trustLevel = SourceTrustLevel.VERIFIED,
+            aliases = listOf("رووداو", "شبكة رووداو", "رووداو عربية", "rudaw", "rudawarabia.net"),
+            directRssUrl = "https://www.rudawarabia.net/rss",
+            languageScope = AppLanguage.ARABIC
+        ),
+        TrustedSource(
+            id = "rudaw_sorani",
+            nameAr = "شبكة رووداو (كردي سوراني)",
+            nameCkb = "تۆڕی میدیایی ڕووداو (سۆرانی)",
+            domain = "rudaw.net",
+            trustLevel = SourceTrustLevel.VERIFIED,
+            aliases = listOf("ڕووداو", "تۆڕی میدیایی ڕووداو", "rudaw.net"),
+            directRssUrl = "https://www.rudaw.net/rss",
+            languageScope = AppLanguage.KURDISH
+        ),
+        TrustedSource(
+            id = "kurdistan24",
+            nameAr = "كوردستان 24 (عربي)",
+            nameCkb = "کوردستان ٢٤ (عەرەبی)",
+            domain = "kurdistan24.net",
+            trustLevel = SourceTrustLevel.VERIFIED,
+            aliases = listOf("كوردستان 24", "كردستان 24", "مؤسسة كوردستان 24", "kurdistan24", "kurdistan 24"),
+            directRssUrl = "https://www.kurdistan24.net/ar/sitemap.xml",
+            languageScope = AppLanguage.ARABIC
+        ),
+        TrustedSource(
+            id = "kurdistan24_sorani",
+            nameAr = "كوردستان 24 (كردي سوراني)",
+            nameCkb = "کوردستان ٢٤ (سۆرانی)",
+            domain = "kurdistan24.net",
+            trustLevel = SourceTrustLevel.VERIFIED,
+            aliases = listOf("کوردستان ٢٤", "کوردستان 24", "kurdistan24.net/ckb"),
+            directRssUrl = "https://www.kurdistan24.net/ckb/sitemap.xml",
+            languageScope = AppLanguage.KURDISH
         ),
         TrustedSource(
             id = "alsharqiya",
@@ -360,6 +289,17 @@ object TrustedSources {
             languageScope = AppLanguage.ARABIC
         ),
         TrustedSource(
+            id = "ava_media",
+            nameAr = "آڤا ميديا (AVA Media)",
+            nameCkb = "ئاڤا میدیا (AVA Media)",
+            domain = "ava.news",
+            trustLevel = SourceTrustLevel.VERIFIED,
+            aliases = listOf("ava media", "ava news", "ava.news", "آڤا ميديا", "ئاڤا میدیا", "ئاڤا", "آفا ميديا"),
+            directRssUrl = "https://news.google.com/rss/search?q=site:ava.news&hl=ckb&gl=IQ&ceid=IQ:ckb"
+        ),
+
+        // --- Fast Regional & International Verified Agencies ---
+        TrustedSource(
             id = "skynews",
             nameAr = "سكاي نيوز عربية",
             nameCkb = "سکای نیوز عەرەبی",
@@ -376,6 +316,7 @@ object TrustedSources {
             domain = "bbc.com",
             trustLevel = SourceTrustLevel.VERIFIED,
             aliases = listOf("bbc", "بي بي سي", "بي بي سي عربي"),
+            directRssUrl = "https://feeds.bbci.co.uk/arabic/rss.xml",
             languageScope = AppLanguage.ARABIC
         ),
         TrustedSource(
@@ -385,6 +326,7 @@ object TrustedSources {
             domain = "france24.com",
             trustLevel = SourceTrustLevel.VERIFIED,
             aliases = listOf("فرانس 24", "france 24", "france24"),
+            directRssUrl = "https://www.france24.com/ar/rss",
             languageScope = AppLanguage.ARABIC
         ),
         TrustedSource(
@@ -411,11 +353,49 @@ object TrustedSources {
         }
     }
 
+    val removedLegacyDomains: Set<String> = setOf(
+        "industry.gov.iq",
+        "zeraa.gov.iq",
+        "moch.gov.iq",
+        "moelc.gov.iq",
+        "oil.gov.iq",
+        "mofa.gov.iq",
+        "cabinet.iq",
+        "gov.iq"
+    )
+
+    fun isRemovedLegacySource(sourceDomain: String, articleLink: String): Boolean {
+        val text = "$sourceDomain $articleLink".lowercase()
+        return removedLegacyDomains.any { dom ->
+            text.contains("://$dom") || text.contains(".$dom") || text.contains(" $dom") || sourceDomain.equals(dom, ignoreCase = true)
+        }
+    }
+
+    fun buildSiteFilterQuery(
+        disabledSourceIds: Set<String> = emptySet(),
+        trustFilter: SourceTrustLevel? = null
+    ): String {
+        val domains = all
+            .asSequence()
+            .filter { it.id !in disabledSourceIds }
+            .filter { trustFilter == null || it.trustLevel == trustFilter }
+            .map { "site:${it.domain}" }
+            .distinct()
+            .toMutableList()
+        if (all.any { it.id == "krg_dmi" && it.id !in disabledSourceIds } && trustFilter != SourceTrustLevel.VERIFIED) {
+            domains.add("site:krg.org")
+        }
+        if (all.any { it.id == "moedu" && it.id !in disabledSourceIds } && trustFilter != SourceTrustLevel.VERIFIED) {
+            domains.add("site:moedu.gov.iq")
+        }
+        return if (domains.isEmpty()) "" else "(${domains.distinct().joinToString(" OR ")})"
+    }
+
     val officialMinistriesSitesQuery: String =
-        "(site:ina.iq OR site:cabinet.iq OR site:pmo.iq OR site:alsabaah.iq OR site:gov.iq OR site:gov.krd OR site:krg.org OR site:ava.news OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:industry.gov.iq OR site:zeraa.gov.iq OR site:moelc.gov.iq OR site:moch.gov.iq OR site:oil.gov.iq OR site:cbi.iq OR site:mof.gov.iq OR site:moh.gov.iq OR site:moi.gov.iq OR site:mofa.gov.iq OR site:mohesr.gov.iq OR site:moc.gov.iq OR site:moys.gov.iq OR site:parliament.iq)"
+        "(site:ina.iq OR site:alsabaah.iq OR site:pmo.iq OR site:parliament.iq OR site:gov.krd OR site:krg.org OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:mohesr.gov.iq OR site:mof.gov.iq OR site:cbi.iq OR site:moh.gov.iq OR site:moi.gov.iq)"
 
     val trustedSiteFilterQuery: String =
-        "(site:ina.iq OR site:cabinet.iq OR site:pmo.iq OR site:alsabaah.iq OR site:gov.iq OR site:gov.krd OR site:krg.org OR site:ava.news OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:industry.gov.iq OR site:zeraa.gov.iq OR site:moelc.gov.iq OR site:moch.gov.iq OR site:oil.gov.iq OR site:cbi.iq OR site:mof.gov.iq OR site:moh.gov.iq OR site:moi.gov.iq OR site:mofa.gov.iq OR site:mohesr.gov.iq OR site:moc.gov.iq OR site:moys.gov.iq OR site:parliament.iq OR site:shafaq.com OR site:alsumaria.tv OR site:alsharqiya.com OR site:rudawarabia.net OR site:rudaw.net OR site:kurdistan24.net OR site:aljazeera.net OR site:skynewsarabia.com OR site:bbc.com OR site:france24.com OR site:alarabiya.net)"
+        "(site:ina.iq OR site:alsabaah.iq OR site:pmo.iq OR site:parliament.iq OR site:gov.krd OR site:krg.org OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:mohesr.gov.iq OR site:mof.gov.iq OR site:cbi.iq OR site:moh.gov.iq OR site:moi.gov.iq OR site:shafaq.com OR site:alsumaria.tv OR site:rudawarabia.net OR site:rudaw.net OR site:kurdistan24.net OR site:alsharqiya.com OR site:aljazeera.net OR site:ava.news OR site:skynewsarabia.com OR site:bbc.com OR site:france24.com OR site:alarabiya.net)"
 
     val kurdishTrustedSitesQuery: String =
         "(site:gov.krd OR site:krg.org OR site:ava.news OR site:rudaw.net/sorani OR site:rudaw.net OR site:kurdistan24.net/ckb OR site:kurdistan24.net OR site:shafaq.com/ku)"
@@ -459,17 +439,9 @@ object TrustedSources {
     }
 
     fun classify(sourceName: String, sourceUrl: String, articleLink: String): Pair<SourceTrustLevel, String> {
-        val urlText = "$sourceUrl $articleLink".lowercase()
         val matched = findMatch(sourceName, sourceUrl, articleLink)
         if (matched != null) {
             return matched.trustLevel to matched.domain
-        }
-        if (urlText.contains(".gov.iq") || urlText.contains(".gov.krd") || urlText.contains(".iq/")) {
-            return if (urlText.contains(".gov.iq") || urlText.contains(".gov.krd")) {
-                SourceTrustLevel.OFFICIAL to extractDomain(sourceUrl.ifBlank { articleLink })
-            } else {
-                SourceTrustLevel.GENERAL to extractDomain(sourceUrl.ifBlank { articleLink })
-            }
         }
         return SourceTrustLevel.GENERAL to extractDomain(sourceUrl.ifBlank { articleLink })
     }
@@ -515,30 +487,39 @@ object OfficialFeeds {
     private val kurdistan24SoraniSource = TrustedSources.all.first { it.id == "kurdistan24_sorani" }
     private val avaMediaSource = TrustedSources.all.first { it.id == "ava_media" }
     private val shafaqSource = TrustedSources.all.first { it.id == "shafaq" }
+    private val alsumariaSource = TrustedSources.all.first { it.id == "alsumaria" }
+    private val alsharqiyaSource = TrustedSources.all.first { it.id == "alsharqiya" }
     private val aljazeeraSource = TrustedSources.all.first { it.id == "aljazeera" }
     private val skynewsSource = TrustedSources.all.first { it.id == "skynews" }
+    private val bbcSource = TrustedSources.all.first { it.id == "bbc" }
+    private val france24Source = TrustedSources.all.first { it.id == "france24" }
 
     val FEEDS: Map<NewsCategory, List<FeedEndpoint>> = mapOf(
         NewsCategory.BREAKING to listOf(
+            FeedEndpoint(url = "https://ina.iq/rssdzen.xml", forcedSource = inaSource, filterIraqOnly = true),
             FeedEndpoint(url = "https://www.ina.iq/rss.xml", forcedSource = inaSource, filterIraqOnly = true),
             FeedEndpoint(url = "https://alsabaah.iq/rss.xml", forcedSource = alsabaahSource, filterIraqOnly = true),
             FeedEndpoint(url = rudawSource.directRssUrl!!, forcedSource = rudawSource, filterIraqOnly = true),
             FeedEndpoint(url = kurdistan24Source.directRssUrl!!, forcedSource = kurdistan24Source, filterIraqOnly = true),
             FeedEndpoint(url = AVA_MEDIA_GOOGLE_NEWS_RSS, forcedSource = avaMediaSource, filterIraqOnly = true),
-            FeedEndpoint(url = gn("العراق site:ina.iq"), filterIraqOnly = true),
+            FeedEndpoint(url = gn("العراق site:ina.iq"), forcedSource = inaSource, filterIraqOnly = true),
+            FeedEndpoint(url = gn("العراق site:alsumaria.tv"), forcedSource = alsumariaSource, filterIraqOnly = true),
+            FeedEndpoint(url = gn("العراق site:alsharqiya.com"), forcedSource = alsharqiyaSource, filterIraqOnly = true),
             FeedEndpoint(url = gn("العراق ${TrustedSources.officialMinistriesSitesQuery}"), filterIraqOnly = true),
             FeedEndpoint(url = gn("(إقليم كردستان OR أربيل OR السليمانية OR دهوك OR حلبجة OR حكومة إقليم كردستان) (site:gov.krd OR site:ava.news OR site:rudawarabia.net OR site:kurdistan24.net OR site:shafaq.com)"), filterIraqOnly = true),
             FeedEndpoint(url = gn("العراق ${TrustedSources.trustedSiteFilterQuery}"), filterIraqOnly = true),
+            FeedEndpoint(url = bbcSource.directRssUrl!!, forcedSource = bbcSource, filterIraqOnly = true),
+            FeedEndpoint(url = france24Source.directRssUrl!!, forcedSource = france24Source, filterIraqOnly = true),
             FeedEndpoint(url = aljazeeraSource.directRssUrl!!, forcedSource = aljazeeraSource, filterIraqOnly = true),
             FeedEndpoint(url = skynewsSource.directRssUrl!!, forcedSource = skynewsSource, filterIraqOnly = true)
         ),
         NewsCategory.HOLIDAYS to listOf(
             FeedEndpoint(
-                url = gn("(عطلة رسمية OR تعطيل الدوام الرسمي OR تعطيل الدوام OR العطل الرسمية) العراق (site:ina.iq OR site:cabinet.iq OR site:pmo.iq OR site:alsabaah.iq OR site:gov.iq)"),
+                url = gn("(عطلة رسمية OR تعطيل الدوام الرسمي OR تعطيل الدوام OR العطل الرسمية) العراق (site:ina.iq OR site:pmo.iq OR site:alsabaah.iq OR site:parliament.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
-                url = gn("(وزارة التربية العراقية OR العطلة المدرسية OR امتحانات OR تأجيل الدوام OR تعطيل المدارس) (site:ina.iq OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:alsabaah.iq OR site:gov.iq)"),
+                url = gn("(وزارة التربية العراقية OR العطلة المدرسية OR امتحانات OR تأجيل الدوام OR تعطيل المدارس) (site:ina.iq OR site:epedu.gov.iq OR site:moedu.gov.iq OR site:mohesr.gov.iq OR site:alsabaah.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
@@ -546,13 +527,13 @@ object OfficialFeeds {
                 filterIraqOnly = true
             ),
             FeedEndpoint(
-                url = gn("(تعطيل الدوام OR عطلة رسمية OR الأمانة العامة لمجلس الوزراء OR وزارة التربية) العراق ${TrustedSources.trustedSiteFilterQuery}"),
+                url = gn("(تعطيل الدوام OR عطلة رسمية OR مجلس الوزراء OR وزارة التربية) العراق ${TrustedSources.trustedSiteFilterQuery}"),
                 filterIraqOnly = true
             )
         ),
         NewsCategory.DECISIONS_PROD to listOf(
             FeedEndpoint(
-                url = gn("(قرارات مجلس الوزراء OR جلسة مجلس الوزراء OR قرار حكومي OR الأمانة العامة لمجلس الوزراء) العراق (site:ina.iq OR site:cabinet.iq OR site:pmo.iq OR site:alsabaah.iq OR site:gov.iq)"),
+                url = gn("(قرارات مجلس الوزراء OR المكتب الإعلامي لرئيس الوزراء OR مجلس النواب العراقي OR قرار حكومي) العراق (site:ina.iq OR site:pmo.iq OR site:parliament.iq OR site:alsabaah.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
@@ -560,21 +541,22 @@ object OfficialFeeds {
                 filterIraqOnly = true
             ),
             FeedEndpoint(
-                url = gn("(الإنتاج الوطني OR المشاريع الوطنية OR الإنتاج الصناعي OR الإنتاج الزراعي OR إنتاج الطاقة OR مشاريع خدمية) العراق (site:ina.iq OR site:industry.gov.iq OR site:zeraa.gov.iq OR site:moelc.gov.iq OR site:moch.gov.iq OR site:oil.gov.iq OR site:gov.iq)"),
+                url = gn("(وزارات العراق OR التعليم العالي OR وزارة المالية OR وزارة الصحة OR وزارة الداخلية OR مشاريع خدمية) (site:ina.iq OR site:mohesr.gov.iq OR site:mof.gov.iq OR site:moh.gov.iq OR site:moi.gov.iq OR site:pmo.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
-                url = gn("(قرارات مجلس الوزراء OR الإنتاج العراقي OR مشاريع العراق الخدمية) ${TrustedSources.trustedSiteFilterQuery}"),
+                url = gn("(قرارات حكومية OR الإنتاج العراقي OR مشاريع العراق الخدمية) ${TrustedSources.trustedSiteFilterQuery}"),
                 filterIraqOnly = true
             )
         ),
         NewsCategory.GOVERNORATES to listOf(
+            FeedEndpoint(url = "https://ina.iq/rssdzen.xml", forcedSource = inaSource, filterIraqOnly = true),
             FeedEndpoint(url = "https://www.ina.iq/rss.xml", forcedSource = inaSource, filterIraqOnly = true),
             FeedEndpoint(url = rudawSource.directRssUrl!!, forcedSource = rudawSource, filterIraqOnly = true),
             FeedEndpoint(url = kurdistan24Source.directRssUrl!!, forcedSource = kurdistan24Source, filterIraqOnly = true),
             FeedEndpoint(url = AVA_MEDIA_GOOGLE_NEWS_RSS, forcedSource = avaMediaSource, filterIraqOnly = true),
             FeedEndpoint(
-                url = gn("(بغداد OR البصرة OR أربيل OR الموصل OR نينوى OR صلاح الدين OR النجف OR كربلاء OR كركوك OR الأنبار OR السليمانية OR بابل OR ذي قار OR ديالى OR واسط OR ميسان OR المثنى OR الديوانية OR دهوك OR حلبجة) (site:ina.iq OR site:alsabaah.iq OR site:pmo.iq OR site:cabinet.iq OR site:gov.iq OR site:gov.krd OR site:ava.news)"),
+                url = gn("(بغداد OR البصرة OR أربيل OR الموصل OR نينوى OR صلاح الدين OR النجف OR كربلاء OR كركوك OR الأنبار OR السليمانية OR بابل OR ذي قار OR ديالى OR واسط OR ميسان OR المثنى OR الديوانية OR دهوك OR حلبجة) (site:ina.iq OR site:alsabaah.iq OR site:pmo.iq OR site:moi.gov.iq OR site:moh.gov.iq OR site:gov.krd OR site:ava.news)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
@@ -588,17 +570,17 @@ object OfficialFeeds {
         ),
         NewsCategory.ECONOMY to listOf(
             FeedEndpoint(
-                url = gn("(اقتصاد العراق OR النفط العراقي OR البنك المركزي العراقي OR الدينار العراقي OR الموازنة العراقية OR وزارة المالية) (site:ina.iq OR site:oil.gov.iq OR site:cbi.iq OR site:mof.gov.iq OR site:gov.iq)"),
+                url = gn("(اقتصاد العراق OR البنك المركزي العراقي OR الدينار العراقي OR الموازنة العراقية OR وزارة المالية) (site:ina.iq OR site:cbi.iq OR site:mof.gov.iq OR site:alsabaah.iq OR site:pmo.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
-                url = gn("(اقتصاد العراق OR النفط العراقي OR البنك المركزي العراقي) ${TrustedSources.trustedSiteFilterQuery}"),
+                url = gn("(اقتصاد العراق OR البنك المركزي العراقي OR الدينار العراقي) ${TrustedSources.trustedSiteFilterQuery}"),
                 filterIraqOnly = true
             )
         ),
         NewsCategory.TECH_PROJECTS to listOf(
             FeedEndpoint(
-                url = gn("(طريق التنمية OR ميناء الفاو OR مشاريع العراق OR التحول الرقمي العراق OR الاتصالات العراق) (site:ina.iq OR site:moc.gov.iq OR site:mohesr.gov.iq OR site:cabinet.iq OR site:moch.gov.iq OR site:gov.iq)"),
+                url = gn("(طريق التنمية OR ميناء الفاو OR مشاريع العراق OR التحول الرقمي العراق OR التعليم العالي) (site:ina.iq OR site:mohesr.gov.iq OR site:pmo.iq OR site:alsabaah.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
@@ -608,7 +590,7 @@ object OfficialFeeds {
         ),
         NewsCategory.SPORTS to listOf(
             FeedEndpoint(
-                url = gn("(المنتخب العراقي OR دوري نجوم العراق OR الدوري العراقي OR الكرة العراقية) (site:ina.iq OR site:alsabaah.iq OR site:moys.gov.iq OR site:gov.iq)"),
+                url = gn("(المنتخب العراقي OR دوري نجوم العراق OR الدوري العراقي OR الكرة العراقية) (site:ina.iq OR site:alsabaah.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
@@ -618,13 +600,15 @@ object OfficialFeeds {
         ),
         NewsCategory.INTERNATIONAL to listOf(
             FeedEndpoint(
-                url = gn("(العراق OR الخارجية العراقية) (site:mofa.gov.iq OR site:pmo.iq OR site:ina.iq)"),
+                url = gn("(العراق OR العلاقات الدولية OR مجلس النواب العراقي) (site:pmo.iq OR site:parliament.iq OR site:ina.iq)"),
                 filterIraqOnly = true
             ),
             FeedEndpoint(
                 url = gn("العراق (إيران OR تركيا OR السعودية OR أمريكا OR سوريا OR الأردن OR الكويت) ${TrustedSources.trustedSiteFilterQuery}"),
                 filterIraqOnly = true
             ),
+            FeedEndpoint(url = bbcSource.directRssUrl!!, forcedSource = bbcSource, filterIraqOnly = true),
+            FeedEndpoint(url = france24Source.directRssUrl!!, forcedSource = france24Source, filterIraqOnly = true),
             FeedEndpoint(url = aljazeeraSource.directRssUrl!!, forcedSource = aljazeeraSource, filterIraqOnly = true),
             FeedEndpoint(url = skynewsSource.directRssUrl!!, forcedSource = skynewsSource, filterIraqOnly = true)
         )
@@ -674,15 +658,36 @@ object OfficialFeeds {
         )
     )
 
-    fun feedsFor(category: NewsCategory, language: AppLanguage): List<FeedEndpoint> = when (language) {
-        AppLanguage.ARABIC -> FEEDS[category].orEmpty()
-        AppLanguage.KURDISH -> KURDISH_FEEDS[category].orEmpty()
+    fun feedsFor(
+        category: NewsCategory,
+        language: AppLanguage,
+        disabledSourceIds: Set<String> = emptySet()
+    ): List<FeedEndpoint> {
+        val raw = when (language) {
+            AppLanguage.ARABIC -> FEEDS[category].orEmpty()
+            AppLanguage.KURDISH -> KURDISH_FEEDS[category].orEmpty()
+        }
+        return filterEnabled(raw, disabledSourceIds)
     }
 
-    fun unifiedFeedsFor(category: NewsCategory): List<FeedEndpoint> {
+    fun unifiedFeedsFor(
+        category: NewsCategory,
+        disabledSourceIds: Set<String> = emptySet()
+    ): List<FeedEndpoint> {
         val arabic = FEEDS[category].orEmpty()
         val kurdish = KURDISH_FEEDS[category].orEmpty()
-        return (arabic + kurdish).distinctBy { it.url }
+        return filterEnabled((arabic + kurdish).distinctBy { it.url }, disabledSourceIds)
+    }
+
+    private fun filterEnabled(
+        endpoints: List<FeedEndpoint>,
+        disabledSourceIds: Set<String>
+    ): List<FeedEndpoint> {
+        if (disabledSourceIds.isEmpty()) return endpoints
+        return endpoints.filter { endpoint ->
+            val forcedId = endpoint.forcedSource?.id
+            forcedId == null || forcedId !in disabledSourceIds
+        }
     }
 }
 
@@ -796,6 +801,16 @@ enum class BayanTab(val route: String) {
     BREAKING("breaking"),
     SAVED("saved"),
     SETTINGS("settings")
+}
+
+enum class NotificationScope(val key: String) {
+    BREAKING_ONLY("breaking"),
+    SELECTED_PROVINCE("province");
+
+    companion object {
+        fun fromKey(key: String): NotificationScope =
+            entries.find { it.key == key } ?: BREAKING_ONLY
+    }
 }
 
 data class ProvinceWeather(

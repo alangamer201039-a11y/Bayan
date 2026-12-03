@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,27 +27,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocationCity
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.IraqiProvinces
+import com.example.model.NotificationScope
 import com.example.model.ProvinceWeather
 import com.example.model.ReadingFontSize
 import com.example.model.TrustedSources
@@ -68,6 +83,14 @@ fun SettingsScreen(
     onVerifiedSourcesToggle: (Boolean) -> Unit,
     onAutoRefreshToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    notificationsEnabled: Boolean = false,
+    notificationScope: NotificationScope = NotificationScope.BREAKING_ONLY,
+    onNotificationsToggle: (Boolean) -> Unit = {},
+    onNotificationScopeSelected: (NotificationScope) -> Unit = {},
+    onNotificationPermissionDenied: () -> Unit = {},
+    disabledSourceIds: Set<String> = emptySet(),
+    onSourceToggle: (String, Boolean) -> Unit = { _, _ -> },
+    onEnableAllSources: () -> Unit = {},
     isWeatherLoading: Boolean = false,
     isDetectingLocation: Boolean = false,
     onLocateGranted: () -> Unit = {},
@@ -75,8 +98,19 @@ fun SettingsScreen(
     onRefreshWeather: () -> Unit = {}
 ) {
     val bayanColors = LocalBayanColors.current
+    val context = LocalContext.current
     val displayedSources = TrustedSources.displayedForLanguage(selectedLanguage)
+    val enabledCount = displayedSources.count { it.id !in disabledSourceIds }
     val selectedProvinceModel = IraqiProvinces.findByName(selectedProvince)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onNotificationsToggle(true)
+        } else {
+            onNotificationPermissionDenied()
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -86,7 +120,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxSize()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .testTag("settings_list"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -173,6 +208,123 @@ fun SettingsScreen(
                 }
             }
 
+            // Notifications Settings Card (Enable/Disable + Breaking News vs Selected Governorate)
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (notificationsEnabled) {
+                            bayanColors.accentBlue.copy(alpha = 0.4f)
+                        } else {
+                            bayanColors.glassBorder
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("notifications_settings_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (notificationsEnabled) {
+                                    Icons.Rounded.NotificationsActive
+                                } else {
+                                    Icons.Rounded.NotificationsOff
+                                },
+                                contentDescription = null,
+                                tint = if (notificationsEnabled) bayanColors.accentBlue else bayanColors.mutedText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = bayanString(R.string.settings_notifications_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+
+                        Text(
+                            text = bayanString(R.string.settings_notifications_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = bayanColors.mutedText
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = bayanString(R.string.settings_notifications_toggle),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = notificationsEnabled,
+                                onCheckedChange = { enable ->
+                                    if (!enable) {
+                                        onNotificationsToggle(false)
+                                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) {
+                                            onNotificationsToggle(true)
+                                        } else {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    } else {
+                                        onNotificationsToggle(true)
+                                    }
+                                },
+                                modifier = Modifier.testTag("switch_notifications_enabled")
+                            )
+                        }
+
+                        HorizontalDivider(color = bayanColors.glassBorder)
+
+                        Text(
+                            text = bayanString(R.string.settings_notifications_scope_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (notificationsEnabled) bayanColors.accentBlue else bayanColors.mutedText
+                        )
+
+                        NotificationScopeOptionCard(
+                            title = bayanString(R.string.settings_notifications_scope_breaking),
+                            subtitle = bayanString(R.string.settings_notifications_scope_breaking_desc),
+                            icon = Icons.Rounded.LocalFireDepartment,
+                            selected = notificationScope == NotificationScope.BREAKING_ONLY,
+                            enabled = notificationsEnabled,
+                            onClick = { onNotificationScopeSelected(NotificationScope.BREAKING_ONLY) },
+                            testTag = "notification_scope_breaking"
+                        )
+
+                        NotificationScopeOptionCard(
+                            title = bayanString(R.string.settings_notifications_scope_province),
+                            subtitle = bayanString(
+                                R.string.settings_notifications_scope_province_desc,
+                                selectedProvinceModel.displayName(selectedLanguage)
+                            ),
+                            icon = Icons.Rounded.LocationCity,
+                            selected = notificationScope == NotificationScope.SELECTED_PROVINCE,
+                            enabled = notificationsEnabled,
+                            onClick = { onNotificationScopeSelected(NotificationScope.SELECTED_PROVINCE) },
+                            testTag = "notification_scope_province"
+                        )
+                    }
+                }
+            }
+
             // Official & Verified News Sources Card
             item {
                 Surface(
@@ -216,10 +368,16 @@ fun SettingsScreen(
                                 border = BorderStroke(1.dp, EmeraldLive.copy(alpha = 0.35f))
                             ) {
                                 Text(
-                                    text = bayanString(R.string.count_sources_format, displayedSources.size),
+                                    text = bayanString(
+                                        R.string.count_enabled_sources_format,
+                                        enabledCount,
+                                        displayedSources.size
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = EmeraldLive,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .testTag("sources_enabled_count_badge")
                                 )
                             }
                         }
@@ -268,6 +426,34 @@ fun SettingsScreen(
 
                         HorizontalDivider(color = bayanColors.glassBorder)
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = bayanString(R.string.settings_sources_toggle_hint),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = bayanColors.accentBlue,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (enabledCount < displayedSources.size) {
+                                TextButton(
+                                    onClick = onEnableAllSources,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("enable_all_sources_button")
+                                ) {
+                                    Text(
+                                        text = bayanString(R.string.action_enable_all_sources),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = EmeraldLive,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val columns = if (maxWidth >= 500.dp) 2 else 1
                             val rows = displayedSources.chunked(columns)
@@ -281,18 +467,35 @@ fun SettingsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         rowSources.forEach { src ->
+                                            val isEnabled = src.id !in disabledSourceIds
                                             Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = bayanColors.pillBackground,
-                                                border = BorderStroke(1.dp, bayanColors.glassBorder),
-                                                modifier = Modifier.weight(1f)
+                                                onClick = { onSourceToggle(src.id, !isEnabled) },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = if (isEnabled) {
+                                                    bayanColors.pillBackground
+                                                } else {
+                                                    bayanColors.pillBackground.copy(alpha = 0.45f)
+                                                },
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (isEnabled) {
+                                                        EmeraldLive.copy(alpha = 0.30f)
+                                                    } else {
+                                                        bayanColors.glassBorder
+                                                    }
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .minimumInteractiveComponentSize()
+                                                    .alpha(if (isEnabled) 1f else 0.62f)
+                                                    .testTag("source_card_${src.id}")
                                             ) {
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
@@ -302,16 +505,26 @@ fun SettingsScreen(
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
-                                                        Text(
-                                                            text = src.domain,
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = bayanColors.mutedText,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = src.domain,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = bayanColors.mutedText,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f, fill = false)
+                                                            )
+                                                            SourceTrustBadge(trustLevel = src.trustLevel)
+                                                        }
                                                     }
-                                                    Spacer(modifier = Modifier.size(8.dp))
-                                                    SourceTrustBadge(trustLevel = src.trustLevel)
+                                                    Switch(
+                                                        checked = isEnabled,
+                                                        onCheckedChange = { checked -> onSourceToggle(src.id, checked) },
+                                                        modifier = Modifier.testTag("switch_source_${src.id}")
+                                                    )
                                                 }
                                             }
                                         }
@@ -606,6 +819,66 @@ private fun ThemeOptionButton(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotificationScopeOptionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val bayanColors = LocalBayanColors.current
+    val highlight = if (selected) bayanColors.accentBlue else bayanColors.glassBorder
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) bayanColors.accentBlue.copy(alpha = 0.12f) else bayanColors.pillBackground,
+        border = BorderStroke(1.dp, highlight),
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .alpha(if (enabled) 1f else 0.72f)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) bayanColors.accentBlue else bayanColors.mutedText,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = bayanColors.mutedText
+                )
+            }
+            RadioButton(
+                selected = selected,
+                onClick = onClick
             )
         }
     }

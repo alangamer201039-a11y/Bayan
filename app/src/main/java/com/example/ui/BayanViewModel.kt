@@ -7,9 +7,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.data.local.BayanDatabase
+import com.example.data.local.LocalNewsBackupStore
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.location.LocationTracker
+import com.example.data.notifications.NewsNotificationHelper
+import com.example.data.remote.AndroidNetworkConnectivityChecker
+import com.example.data.remote.RssNewsService
 import com.example.data.repository.BayanRepository
+import com.example.data.repository.OfflineNoNetworkException
 import com.example.model.AppLanguage
 import com.example.model.BayanTab
 import com.example.model.IraqRelevanceFilter
@@ -18,17 +23,20 @@ import com.example.model.IraqiProvinces
 import com.example.model.MatchStatus
 import com.example.model.NewsArticle
 import com.example.model.NewsCategory
+import com.example.model.NotificationScope
 import com.example.model.ProvinceWeather
 import com.example.model.ReadingFontSize
 import com.example.model.SourceTrustLevel
 import com.example.model.SportsFilter
 import com.example.model.SportsMatch
+import com.example.model.TrustedSources
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -47,6 +55,9 @@ data class BayanUiState(
     val verifiedSourcesOnly: Boolean = true,
     val autoRefreshEnabled: Boolean = true,
     val language: AppLanguage = AppLanguage.ARABIC,
+    val notificationsEnabled: Boolean = false,
+    val notificationScope: NotificationScope = NotificationScope.BREAKING_ONLY,
+    val disabledSourceIds: Set<String> = emptySet(),
     val weather: ProvinceWeather? = null,
     val isWeatherLoading: Boolean = false,
     val isDetectingLocation: Boolean = false,
@@ -62,6 +73,8 @@ data class BayanUiState(
     val isMatchDetailLoading: Boolean = false,
     val isLoading: Boolean = false,
     val hasLoadError: Boolean = false,
+    val isOfflineBackupActive: Boolean = false,
+    val lastCacheUpdatedEpochMs: Long = 0L,
     val openedArticle: NewsArticle? = null,
     val isFullArticleLoading: Boolean = false,
     val toastMessage: String? = null
@@ -74,6 +87,8 @@ private data class TransientState(
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     val hasLoadError: Boolean = false,
+    val isOfflineBackupActive: Boolean = false,
+    val lastCacheUpdatedEpochMs: Long = 0L,
     val weather: ProvinceWeather? = null,
     val isWeatherLoading: Boolean = false,
     val isDetectingLocation: Boolean = false,
@@ -92,16 +107,24 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         LocationTracker(application)
     }
 
+    private val notificationHelper: NewsNotificationHelper by lazy {
+        NewsNotificationHelper(application)
+    }
+
     private val repository: BayanRepository by lazy {
         val db = BayanDatabase.getInstance(application)
         BayanRepository(
             articleDao = db.articleDao(),
             prefsRepo = UserPreferencesRepository(application),
-            sportsMatchDao = db.sportsMatchDao()
+            sportsMatchDao = db.sportsMatchDao(),
+            localBackupStore = LocalNewsBackupStore(application),
+            connectivityChecker = AndroidNetworkConnectivityChecker(application)
         )
     }
 
-    private val transient = MutableStateFlow(TransientState(isLoading = true, isWeatherLoading = true, isSportsLoading = true))
+    private val attemptedImageEnrichIds = mutableSetOf<String>()
+
+    private val transient = MutableStateFlow(TransientState(isLoading = false, isWeatherLoading = true, isSportsLoading = true))
 
     private fun localizedRes(language: AppLanguage = uiState.value.language): Resources =
         getApplication<Application>().resourcesForLanguage(language)
@@ -123,23 +146,35 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         transient
     ) { prefs, all, saved, matches, tr ->
         val langArticles = all.filter { it.languageCode == prefs.language.code }
-        val iraqOnly = langArticles.filter { IraqRelevanceFilter.isRelatedToIraq(it) }
+        val iraqOnly = langArticles.filter {
+            IraqRelevanceFilter.isRelatedToIraq(it) &&
+                !TrustedSources.isRemovedLegacySource(it.sourceDomain, it.link)
+        }
         val trustedFiltered = if (prefs.verifiedSourcesOnly && tr.activeTab != BayanTab.SAVED) {
             val verified = iraqOnly.filter { it.trustLevel != SourceTrustLevel.GENERAL }
             verified.ifEmpty { iraqOnly }
         } else {
             iraqOnly
         }
+        val sourceFiltered = if (prefs.disabledSourceIds.isEmpty() || tr.activeTab == BayanTab.SAVED) {
+            trustedFiltered
+        } else {
+            trustedFiltered.filter { article ->
+                val matched = TrustedSources.findMatch(article.source, article.sourceDomain, article.link)
+                matched == null || matched.id !in prefs.disabledSourceIds
+            }
+        }
+        val deduplicatedPool = RssNewsService.deduplicateArticles(sourceFiltered)
 
         val baseList = when (tr.activeTab) {
             BayanTab.SAVED -> saved
-            BayanTab.BREAKING -> trustedFiltered.filter {
+            BayanTab.BREAKING -> deduplicatedPool.filter {
                 it.isBreaking || it.categoryId == NewsCategory.BREAKING.id
             }
             BayanTab.HOME -> {
                 when (tr.selectedCategory) {
-                    NewsCategory.ALL -> trustedFiltered
-                    NewsCategory.HOLIDAYS -> trustedFiltered.filter { article ->
+                    NewsCategory.ALL -> deduplicatedPool
+                    NewsCategory.HOLIDAYS -> deduplicatedPool.filter { article ->
                         article.categoryId == NewsCategory.HOLIDAYS.id ||
                             "${article.title} ${article.summary}".let { txt ->
                                 txt.contains("عطلة") || txt.contains("تعطيل") || txt.contains("العطل") ||
@@ -148,7 +183,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                                     txt.contains("وەزارەتی پەروەردە")
                             }
                     }
-                    NewsCategory.DECISIONS_PROD -> trustedFiltered.filter { article ->
+                    NewsCategory.DECISIONS_PROD -> deduplicatedPool.filter { article ->
                         article.categoryId == NewsCategory.DECISIONS_PROD.id ||
                             "${article.title} ${article.summary}".let { txt ->
                                 txt.contains("مجلس الوزراء") || txt.contains("مجلس وزراء") ||
@@ -161,7 +196,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                                     txt.contains("پڕۆژە") || txt.contains("بەرهەم")
                             }
                     }
-                    NewsCategory.GOVERNORATES -> trustedFiltered.filter { article ->
+                    NewsCategory.GOVERNORATES -> deduplicatedPool.filter { article ->
                         article.categoryId == NewsCategory.GOVERNORATES.id ||
                             "${article.title} ${article.summary}".let { txt ->
                                 IraqiProvinces.all.any { prov ->
@@ -173,7 +208,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                             }
                     }
-                    else -> trustedFiltered.filter { it.categoryId == tr.selectedCategory.id }
+                    else -> deduplicatedPool.filter { it.categoryId == tr.selectedCategory.id }
                 }
             }
             BayanTab.SETTINGS -> emptyList()
@@ -190,7 +225,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val rawSportsNews = trustedFiltered.filter { it.categoryId == NewsCategory.SPORTS.id }
+        val rawSportsNews = deduplicatedPool.filter { it.categoryId == NewsCategory.SPORTS.id }
         val sportsNews = if (query.isEmpty()) {
             rawSportsNews
         } else {
@@ -242,6 +277,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             verifiedSourcesOnly = prefs.verifiedSourcesOnly,
             autoRefreshEnabled = prefs.autoRefreshEnabled,
             language = prefs.language,
+            notificationsEnabled = prefs.notificationsEnabled,
+            notificationScope = prefs.notificationScope,
+            disabledSourceIds = prefs.disabledSourceIds,
             weather = tr.weather,
             isWeatherLoading = tr.isWeatherLoading,
             isDetectingLocation = tr.isDetectingLocation,
@@ -257,6 +295,8 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             isMatchDetailLoading = tr.isMatchDetailLoading && openedMatch != null,
             isLoading = tr.isLoading,
             hasLoadError = tr.hasLoadError && filtered.isEmpty(),
+            isOfflineBackupActive = tr.isOfflineBackupActive,
+            lastCacheUpdatedEpochMs = tr.lastCacheUpdatedEpochMs,
             openedArticle = opened,
             isFullArticleLoading = tr.isFullArticleLoading && opened != null,
             toastMessage = tr.toastMessage
@@ -264,15 +304,25 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = BayanUiState(isLoading = true, isWeatherLoading = true, isSportsLoading = true)
+        initialValue = BayanUiState(isLoading = false, isWeatherLoading = true, isSportsLoading = true)
     )
 
     init {
         viewModelScope.launch {
+            val restoredSyncMs = repository.restoreLocalBackupIfNeeded()
+            val hasCache = repository.hasCachedArticles()
+            val online = repository.isInternetAvailable()
+            transient.value = transient.value.copy(
+                lastCacheUpdatedEpochMs = restoredSyncMs,
+                isOfflineBackupActive = !online,
+                isLoading = online && !hasCache
+            )
             val initialLang = repository.userPreferences.first().language
             repository.retranslateCachedArticles(initialLang)
+            if (online) {
+                refreshNews(manual = false, background = hasCache)
+            }
         }
-        refreshNews(manual = false)
         refreshSports(manual = false)
         viewModelScope.launch {
             if (locationTracker.hasLocationPermission()) {
@@ -298,7 +348,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                 .collectLatest { enabled ->
                     while (enabled && isActive) {
                         delay(3L * 60_000L)
-                        refreshNews(manual = false)
+                        refreshNews(manual = false, background = true)
                         refreshSports(manual = false)
                     }
                 }
@@ -321,6 +371,28 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
         }
+        // Enrich images for visible articles (e.g. restored from cache or Google News wrappers) once per article per session
+        viewModelScope.launch {
+            uiState
+                .map { state ->
+                    state.language to state.filteredArticles
+                        .filter { it.imageUrl.isNullOrBlank() && it.link.isNotBlank() }
+                        .take(16)
+                }
+                .distinctUntilChanged()
+                .conflate()
+                .collect { (lang, missingImageArticles) ->
+                    val freshCandidates = missingImageArticles.filter { it.id !in attemptedImageEnrichIds }
+                    if (freshCandidates.isNotEmpty() && repository.isInternetAvailable()) {
+                        attemptedImageEnrichIds.addAll(freshCandidates.map { it.id })
+                        repository.enrichMissingArticleImages(
+                            articles = freshCandidates,
+                            targetLanguage = lang,
+                            maxToEnrich = 10
+                        )
+                    }
+                }
+        }
     }
 
     fun selectTab(tab: BayanTab) {
@@ -330,7 +402,8 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
     fun selectCategory(category: NewsCategory) {
         transient.value = transient.value.copy(selectedCategory = category)
         if (category != NewsCategory.ALL) {
-            refreshNews(manual = false)
+            val hasArticlesAlready = uiState.value.allArticles.isNotEmpty()
+            refreshNews(manual = false, background = hasArticlesAlready)
         }
         if (category == NewsCategory.SPORTS) {
             refreshSports(manual = false)
@@ -381,26 +454,86 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun refreshNews(manual: Boolean = false) {
+    fun refreshNews(manual: Boolean = false, background: Boolean = false) {
         val currentCat = transient.value.selectedCategory
         val currentLang = uiState.value.language
+        val online = repository.isInternetAvailable()
+        if (!online) {
+            viewModelScope.launch {
+                val restoredMs = repository.restoreLocalBackupIfNeeded()
+                val hasCached = uiState.value.allArticles.isNotEmpty()
+                transient.value = transient.value.copy(
+                    isLoading = false,
+                    hasLoadError = !hasCached,
+                    isOfflineBackupActive = true,
+                    lastCacheUpdatedEpochMs = restoredMs,
+                    toastMessage = if (manual) {
+                        localizedStr(
+                            if (hasCached) R.string.offline_toast_using_cache else R.string.toast_refresh_error,
+                            currentLang
+                        )
+                    } else {
+                        transient.value.toastMessage
+                    }
+                )
+            }
+            return
+        }
+
+        val showBlockingLoader = !background && (manual || uiState.value.allArticles.isEmpty())
         transient.value = transient.value.copy(
-            isLoading = true,
+            isLoading = showBlockingLoader,
             hasLoadError = false,
             toastMessage = if (manual) localizedStr(R.string.toast_refreshing, currentLang) else transient.value.toastMessage
         )
         viewModelScope.launch {
-            val result = repository.refreshNews(currentCat)
+            val result = repository.refreshNews(
+                category = currentCat,
+                onFastBatchCompleted = {
+                    // Stop spinner immediately as soon as the fastest 3 sources finish arriving
+                    transient.value = transient.value.copy(isLoading = false)
+                }
+            )
             val activeLang = uiState.value.language
+            val error = result.exceptionOrNull()
+            val isOfflineOrFallback = result.isFailure && (
+                error is OfflineNoNetworkException ||
+                    !repository.isInternetAvailable() ||
+                    uiState.value.allArticles.isNotEmpty()
+                )
+            val syncMs = repository.getLastSyncEpochMs().takeIf { it > 0L }
+                ?: if (result.isSuccess) System.currentTimeMillis() else transient.value.lastCacheUpdatedEpochMs
             transient.value = transient.value.copy(
                 isLoading = false,
                 hasLoadError = result.isFailure,
+                isOfflineBackupActive = isOfflineOrFallback,
+                lastCacheUpdatedEpochMs = syncMs,
                 toastMessage = when {
                     manual && result.isSuccess -> localizedStr(R.string.toast_refresh_success, activeLang)
-                    manual && result.isFailure -> localizedStr(R.string.toast_refresh_error, activeLang)
+                    manual && result.isFailure -> localizedStr(
+                        if (isOfflineOrFallback && uiState.value.allArticles.isNotEmpty()) {
+                            R.string.offline_toast_using_cache
+                        } else {
+                            R.string.toast_refresh_error
+                        },
+                        activeLang
+                    )
                     else -> transient.value.toastMessage
                 }
             )
+            if (result.isSuccess) {
+                val latestPrefs = repository.userPreferences.first()
+                if (latestPrefs.notificationsEnabled) {
+                    val cachedArticles = repository.allArticles.first()
+                    notificationHelper.dispatchAlertsIfEnabled(
+                        articles = cachedArticles,
+                        enabled = true,
+                        scope = latestPrefs.notificationScope,
+                        selectedProvinceName = latestPrefs.selectedProvince,
+                        language = latestPrefs.language
+                    )
+                }
+            }
         }
     }
 
@@ -519,18 +652,30 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
     fun selectLanguage(language: AppLanguage) {
         if (language == uiState.value.language) return
         viewModelScope.launch {
+            val online = repository.isInternetAvailable()
             repository.setLanguage(language)
             transient.value = transient.value.copy(
-                isLoading = true,
+                isLoading = online,
                 hasLoadError = false,
+                isOfflineBackupActive = !online,
                 toastMessage = localizedStr(R.string.toast_language_changed, language, language.labelNative)
             )
             repository.retranslateCachedArticles(language)
-            val result = repository.refreshNews(transient.value.selectedCategory)
-            transient.value = transient.value.copy(
-                isLoading = false,
-                hasLoadError = result.isFailure && uiState.value.filteredArticles.isEmpty()
-            )
+            if (online) {
+                val result = repository.refreshNews(transient.value.selectedCategory)
+                val isFallback = result.isFailure && (
+                    result.exceptionOrNull() is OfflineNoNetworkException ||
+                        !repository.isInternetAvailable() ||
+                        uiState.value.allArticles.isNotEmpty()
+                    )
+                transient.value = transient.value.copy(
+                    isLoading = false,
+                    hasLoadError = result.isFailure && uiState.value.filteredArticles.isEmpty(),
+                    isOfflineBackupActive = isFallback,
+                    lastCacheUpdatedEpochMs = repository.getLastSyncEpochMs().takeIf { it > 0L }
+                        ?: transient.value.lastCacheUpdatedEpochMs
+                )
+            }
         }
     }
 
@@ -567,6 +712,78 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setNotificationsEnabled(enabled)
+            val lang = uiState.value.language
+            if (enabled) {
+                notificationHelper.ensureChannel(lang)
+            }
+            transient.value = transient.value.copy(
+                toastMessage = localizedStr(
+                    if (enabled) R.string.toast_notifications_enabled else R.string.toast_notifications_disabled,
+                    lang
+                )
+            )
+        }
+    }
+
+    fun onNotificationPermissionDenied() {
+        viewModelScope.launch {
+            repository.setNotificationsEnabled(false)
+            val lang = uiState.value.language
+            transient.value = transient.value.copy(
+                toastMessage = localizedStr(R.string.toast_notifications_permission_denied, lang)
+            )
+        }
+    }
+
+    fun setNotificationScope(scope: NotificationScope) {
+        viewModelScope.launch {
+            repository.setNotificationScope(scope)
+            val lang = uiState.value.language
+            val provinceDisplay = IraqiProvinces.findByName(uiState.value.selectedProvince).displayName(lang)
+            val msg = when (scope) {
+                NotificationScope.BREAKING_ONLY -> localizedStr(R.string.toast_notifications_scope_breaking, lang)
+                NotificationScope.SELECTED_PROVINCE -> localizedStr(
+                    R.string.toast_notifications_scope_province,
+                    lang,
+                    provinceDisplay
+                )
+            }
+            transient.value = transient.value.copy(toastMessage = msg)
+        }
+    }
+
+    fun setSourceEnabled(sourceId: String, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setSourceEnabled(sourceId, enabled)
+            val lang = uiState.value.language
+            val sourceLabel = TrustedSources.all.find { it.id == sourceId }?.displayName(lang) ?: sourceId
+            transient.value = transient.value.copy(
+                toastMessage = localizedStr(
+                    if (enabled) R.string.toast_source_enabled else R.string.toast_source_disabled,
+                    lang,
+                    sourceLabel
+                )
+            )
+            if (enabled) {
+                refreshNews(manual = false, background = true)
+            }
+        }
+    }
+
+    fun enableAllSources() {
+        viewModelScope.launch {
+            repository.enableAllSources()
+            val lang = uiState.value.language
+            transient.value = transient.value.copy(
+                toastMessage = localizedStr(R.string.toast_all_sources_enabled, lang)
+            )
+            refreshNews(manual = false, background = true)
+        }
+    }
+
     fun toggleSaveArticle(article: NewsArticle) {
         viewModelScope.launch {
             val nowSaved = repository.toggleSave(article)
@@ -581,8 +798,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openArticle(article: NewsArticle) {
-        val needsFullText = article.fullContent.isNullOrBlank() && article.link.isNotBlank()
-        val needsEnrichment = (article.fullContent.isNullOrBlank() || article.imageUrl.isNullOrBlank()) && article.link.isNotBlank()
+        val online = repository.isInternetAvailable()
+        val needsFullText = online && article.fullContent.isNullOrBlank() && article.link.isNotBlank()
+        val needsEnrichment = online && (article.fullContent.isNullOrBlank() || article.imageUrl.isNullOrBlank()) && article.link.isNotBlank()
         transient.value = transient.value.copy(
             openedArticleId = article.id,
             isFullArticleLoading = needsFullText

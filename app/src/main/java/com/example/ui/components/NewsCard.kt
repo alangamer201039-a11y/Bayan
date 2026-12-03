@@ -113,9 +113,9 @@ fun FeaturedHeroCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color(0xFF0B1324).copy(alpha = 0.42f),
-                                    Color(0xFF0B1324).copy(alpha = 0.78f),
-                                    Color(0xFF0B1324).copy(alpha = 0.95f)
+                                    Color(0xFF0B1324).copy(alpha = 0.16f),
+                                    Color(0xFF0B1324).copy(alpha = 0.56f),
+                                    Color(0xFF0B1324).copy(alpha = 0.88f)
                                 )
                             )
                         )

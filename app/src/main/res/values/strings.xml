@@ -122,4 +122,27 @@
     <string name="sports_open_full_center">فتح مركز المباريات الكامل</string>
     <string name="sports_latest_news_header">أخبار الرياضة العراقية</string>
     <string name="sports_error_load">تعذر تحديث بيانات المباريات حالياً</string>
+    <string name="offline_backup_title">الوضع غير المتصل • نسخة احتياطية محلية</string>
+    <string name="offline_backup_subtitle_with_time">عرض الأخبار المحفوظة فوراً من التخزين المؤقت • آخر تحديث %1$s</string>
+    <string name="offline_backup_subtitle_generic">عرض الأخبار المحفوظة فوراً من التخزين المؤقت حتى عودة الإنترنت</string>
+    <string name="offline_toast_using_cache">لا يوجد اتصال بالإنترنت، تُعرض النسخة الاحتياطية المحفوظة محلياً</string>
+    <string name="settings_notifications_title">إعدادات الإشعارات</string>
+    <string name="settings_notifications_subtitle">تحكم بتنبيهات الأخبار الفورية واختر نوع الإشعارات التي ترغب باستلامها على جهازك.</string>
+    <string name="settings_notifications_toggle">تفعيل الإشعارات</string>
+    <string name="settings_notifications_scope_label">نوع التنبيهات المطلوبة:</string>
+    <string name="settings_notifications_scope_breaking">إشعارات العاجل فقط</string>
+    <string name="settings_notifications_scope_breaking_desc">تنبيهات فورية للأخبار العاجلة والتطورات الطارئة في العراق</string>
+    <string name="settings_notifications_scope_province">أخبار المحافظة المختارة</string>
+    <string name="settings_notifications_scope_province_desc">تنبيهات مخصصة لأخبار محافظة %1$s</string>
+    <string name="toast_notifications_enabled">تم تفعيل إشعارات بيان العراق</string>
+    <string name="toast_notifications_disabled">تم إيقاف الإشعارات</string>
+    <string name="toast_notifications_permission_denied">تم رفض إذن الإشعارات؛ يمكنك تفعيله من إعدادات الجهاز</string>
+    <string name="toast_notifications_scope_breaking">تم ضبط الإشعارات على العاجل فقط</string>
+    <string name="toast_notifications_scope_province">تم ضبط الإشعارات على أخبار محافظة %1$s</string>
+    <string name="settings_sources_toggle_hint">شغّل أو أوقف أي مصدر إخباري بحرية لتخصيص مصادر الأخبار الظاهرة لك:</string>
+    <string name="count_enabled_sources_format">%1$d / %2$d مفعّل</string>
+    <string name="action_enable_all_sources">تفعيل الكل</string>
+    <string name="toast_source_enabled">تم تفعيل مصدر %1$s</string>
+    <string name="toast_source_disabled">تم إيقاف مصدر %1$s</string>
+    <string name="toast_all_sources_enabled">تم تفعيل جميع المصادر المعتمدة</string>
 </resources>

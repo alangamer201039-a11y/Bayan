@@ -2,12 +2,14 @@ package com.example.data.repository
 
 import com.example.data.local.ArticleDao
 import com.example.data.local.ArticleEntity
+import com.example.data.local.LocalNewsBackupStore
 import com.example.data.local.SportsMatchDao
 import com.example.data.local.SportsMatchEntity
 import com.example.data.local.UserPreferences
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.remote.ArticleContentFetcher
 import com.example.data.remote.IraqSportsService
+import com.example.data.remote.NetworkConnectivityChecker
 import com.example.data.remote.NewsTranslationFilter
 import com.example.data.remote.OpenMeteoApi
 import com.example.data.remote.RssNewsService
@@ -21,21 +23,27 @@ import com.example.model.ReadingFontSize
 import com.example.model.SportsMatch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+
+class OfflineNoNetworkException(message: String) : IllegalStateException(message)
 
 class BayanRepository(
     private val articleDao: ArticleDao,
     private val prefsRepo: UserPreferencesRepository,
     private val sportsMatchDao: SportsMatchDao? = null,
+    private val localBackupStore: LocalNewsBackupStore? = null,
+    private val connectivityChecker: NetworkConnectivityChecker? = null,
     private val translationFilter: NewsTranslationFilter = NewsTranslationFilter(),
     private val articleContentFetcher: ArticleContentFetcher = ArticleContentFetcher(),
     private val rssService: RssNewsService = RssNewsService(
-        translationFilter = translationFilter,
-        articleContentFetcher = articleContentFetcher
+        translationFilter = translationFilter
     ),
     private val weatherApi: OpenMeteoApi = WeatherClient.api,
     private val sportsService: IraqSportsService = IraqSportsService()
@@ -52,8 +60,52 @@ class BayanRepository(
         sportsMatchDao?.observeAllMatches()?.map { list -> list.map { it.toDomain() } }
             ?: kotlinx.coroutines.flow.flowOf(emptyList())
 
-    suspend fun refreshNews(category: NewsCategory): Result<Int> {
+    fun isInternetAvailable(): Boolean = connectivityChecker?.isInternetAvailable() ?: true
+
+    fun getLastSyncEpochMs(): Long = localBackupStore?.getLastSyncEpochMs() ?: 0L
+
+    suspend fun hasCachedArticles(): Boolean {
+        if (articleDao.getArticleCount() > 0) return true
+        val backup = localBackupStore?.loadSnapshot()
+        return backup != null && backup.articles.isNotEmpty()
+    }
+
+    suspend fun restoreLocalBackupIfNeeded(): Long {
+        val backup = localBackupStore?.loadSnapshot()
+        if (backup != null && backup.articles.isNotEmpty() && articleDao.getArticleCount() == 0) {
+            val entities = RssNewsService.deduplicateArticles(backup.articles).map { article ->
+                ArticleEntity.fromDomain(
+                    article = article,
+                    savedAtMs = if (article.isSaved) System.currentTimeMillis() else 0L
+                )
+            }
+            articleDao.upsertArticles(entities)
+        }
+        return backup?.lastSyncEpochMs ?: getLastSyncEpochMs()
+    }
+
+    private suspend fun syncLocalBackupSnapshot(syncedAtMs: Long? = null) {
+        val store = localBackupStore ?: return
+        runCatching {
+            val current = allArticles.first()
+            if (current.isNotEmpty()) {
+                val ts = syncedAtMs ?: store.getLastSyncEpochMs().takeIf { it > 0L } ?: System.currentTimeMillis()
+                store.saveSnapshot(current, syncedAtMs = ts)
+            }
+        }
+    }
+
+    suspend fun refreshNews(
+        category: NewsCategory,
+        onFastBatchCompleted: () -> Unit = {}
+    ): Result<Int> {
         return try {
+            if (!isInternetAvailable()) {
+                restoreLocalBackupIfNeeded()
+                onFastBatchCompleted()
+                return Result.failure(OfflineNoNetworkException("الاتصال بالإنترنت غير متوفر"))
+            }
+
             val prefs = prefsRepo.userPreferences.first()
             val targetCategories = if (category == NewsCategory.ALL) {
                 listOf(
@@ -67,40 +119,77 @@ class BayanRepository(
                 listOf(category)
             }
 
-            val fetched = coroutineScope {
-                targetCategories.map { cat ->
-                    async {
-                        runCatching {
-                            rssService.fetchCategoryFeed(
-                                category = cat,
-                                verifiedSourcesOnly = prefs.verifiedSourcesOnly,
-                                language = prefs.language
-                            )
-                        }.getOrNull().orEmpty()
+            val savedIds = articleDao.getSavedArticleIds().toSet()
+            val seenIds = mutableSetOf<String>()
+            var totalUpserted = 0
+            var notifiedFastBatch = false
+
+            rssService.fetchCategoriesProgressively(
+                categories = targetCategories,
+                verifiedSourcesOnly = prefs.verifiedSourcesOnly,
+                language = prefs.language,
+                disabledSourceIds = prefs.disabledSourceIds
+            ).collect { batch ->
+                if (batch.articles.isNotEmpty()) {
+                    val deduped = RssNewsService.deduplicateArticles(batch.articles)
+                    val existingById = if (deduped.isNotEmpty()) {
+                        deduped.chunked(200)
+                            .flatMap { chunk -> articleDao.getArticlesByIds(chunk.map { it.id }) }
+                            .associateBy { it.id }
+                    } else {
+                        emptyMap()
                     }
-                }.awaitAll().flatten()
+                    val unique = deduped.map { article ->
+                        val existing = existingById[article.id]
+                        val mergedImageUrl = article.imageUrl?.takeIf { it.isNotBlank() }
+                            ?: existing?.imageUrl?.takeIf { it.isNotBlank() }
+                        val mergedFullContent = article.fullContent?.takeIf { it.isNotBlank() }
+                            ?: existing?.fullContent?.takeIf { it.isNotBlank() }
+                        val mergedOrigFullContent = article.originalFullContent?.takeIf { it.isNotBlank() }
+                            ?: existing?.originalFullContent?.takeIf { it.isNotBlank() }
+                        val preservedSaved = (article.id in savedIds) || (existing?.isSaved == true)
+                        val preservedSavedAt = if (preservedSaved) {
+                            existing?.savedAtMs?.takeIf { it > 0L } ?: System.currentTimeMillis()
+                        } else {
+                            0L
+                        }
+                        ArticleEntity.fromDomain(
+                            article = article.copy(
+                                isSaved = preservedSaved,
+                                imageUrl = mergedImageUrl,
+                                fullContent = mergedFullContent,
+                                originalFullContent = mergedOrigFullContent
+                            ),
+                            savedAtMs = preservedSavedAt
+                        )
+                    }
+                    if (unique.isNotEmpty()) {
+                        articleDao.upsertArticles(unique)
+                        seenIds.addAll(unique.map { it.id })
+                        totalUpserted = seenIds.size
+                    }
+                }
+                if (batch.fastBatchCompleted && !notifiedFastBatch) {
+                    notifiedFastBatch = true
+                    onFastBatchCompleted()
+                }
             }
 
-            if (fetched.isEmpty()) {
+            if (!notifiedFastBatch) {
+                onFastBatchCompleted()
+            }
+
+            if (totalUpserted == 0) {
                 return Result.failure(IllegalStateException("لم يتم العثور على أخبار حالياً"))
             }
 
-            val savedIds = articleDao.getSavedArticleIds().toSet()
             val nowMs = System.currentTimeMillis()
-            val deduplicated = fetched
-                .distinctBy { it.id }
-                .distinctBy { it.title }
-                .map { article ->
-                    ArticleEntity.fromDomain(
-                        article = article.copy(isSaved = article.id in savedIds),
-                        savedAtMs = if (article.id in savedIds) nowMs else 0L
-                    )
-                }
-
-            articleDao.upsertArticles(deduplicated)
-            articleDao.pruneOldCache(nowMs - 48L * 60L * 60L * 1000L)
-            Result.success(deduplicated.size)
+            // Keep cached articles for 7 days so offline reading remains rich and reliable
+            articleDao.pruneOldCache(nowMs - CACHE_RETENTION_MS)
+            syncLocalBackupSnapshot(syncedAtMs = nowMs)
+            Result.success(totalUpserted)
         } catch (e: Exception) {
+            onFastBatchCompleted()
             Result.failure(e)
         }
     }
@@ -124,13 +213,14 @@ class BayanRepository(
                 languageCode = updated.languageCode
             )
         }
+        syncLocalBackupSnapshot()
     }
 
     suspend fun fetchAndCacheFullArticle(
         article: NewsArticle,
         targetLanguage: AppLanguage
     ): NewsArticle? {
-        if (article.link.isBlank()) return null
+        if (article.link.isBlank() || !isInternetAvailable()) return null
         val extracted = runCatching {
             articleContentFetcher.fetchFullArticle(
                 articleUrl = article.link,
@@ -158,7 +248,7 @@ class BayanRepository(
             originalSummary = rawOriginalSummary,
             originalFullContent = bestFullRaw,
             originalLanguageCode = detectedSourceLang.code,
-            imageUrl = article.imageUrl ?: extracted.imageUrl
+            imageUrl = article.imageUrl?.takeIf { it.isNotBlank() } ?: extracted.imageUrl
         )
         val translated = translationFilter.translateArticle(enrichedRaw, targetLanguage)
         val finalFull = translated.fullContent ?: bestFullRaw.orEmpty()
@@ -173,7 +263,77 @@ class BayanRepository(
             languageCode = translated.languageCode,
             imageUrl = translated.imageUrl
         )
+        syncLocalBackupSnapshot()
         return translated.copy(fullContent = finalFull.ifBlank { article.fullContent })
+    }
+
+    suspend fun enrichMissingArticleImages(
+        articles: List<NewsArticle>,
+        targetLanguage: AppLanguage,
+        maxToEnrich: Int = 10
+    ): Int {
+        if (!isInternetAvailable()) return 0
+        val targets = articles
+            .filter { it.imageUrl.isNullOrBlank() && it.link.isNotBlank() }
+            .take(maxToEnrich)
+        if (targets.isEmpty()) return 0
+
+        val semaphore = Semaphore(4)
+        var updatedCount = 0
+        supervisorScope {
+            val results = targets.map { article ->
+                async {
+                    val extracted = semaphore.withPermit {
+                        withTimeoutOrNull(RssNewsService.ENRICH_TIMEOUT_MS) {
+                            runCatching {
+                                articleContentFetcher.fetchFullArticle(
+                                    articleUrl = article.link,
+                                    titleHint = article.originalTitle.ifBlank { article.title }
+                                )
+                            }.getOrNull()
+                        }
+                    } ?: return@async false
+
+                    val resolvedImage = extracted.imageUrl?.takeIf { it.isNotBlank() }
+                    val hasNewText = extracted.fullText.isNotBlank() && article.originalFullContent.isNullOrBlank()
+
+                    if (resolvedImage != null && hasNewText) {
+                        val detectedSourceLang = NewsTranslationFilter.detectLanguage(extracted.fullText)
+                        val rawOriginalSummary = article.originalSummary.ifBlank { extracted.leadSummary }
+                        val enrichedRaw = article.copy(
+                            summary = article.summary.ifBlank { extracted.leadSummary },
+                            fullContent = extracted.fullText,
+                            originalSummary = rawOriginalSummary,
+                            originalFullContent = extracted.fullText,
+                            originalLanguageCode = detectedSourceLang.code,
+                            imageUrl = resolvedImage
+                        )
+                        val translated = translationFilter.translateArticle(enrichedRaw, targetLanguage)
+                        articleDao.updateFullContent(
+                            id = translated.id,
+                            summary = translated.summary,
+                            fullContent = translated.fullContent ?: extracted.fullText,
+                            originalSummary = translated.originalSummary,
+                            originalFullContent = extracted.fullText,
+                            originalLanguageCode = detectedSourceLang.code,
+                            languageCode = translated.languageCode,
+                            imageUrl = resolvedImage
+                        )
+                        true
+                    } else if (resolvedImage != null) {
+                        articleDao.updateArticleImageIfMissing(article.id, resolvedImage)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }.awaitAll()
+            updatedCount = results.count { it }
+        }
+        if (updatedCount > 0) {
+            syncLocalBackupSnapshot()
+        }
+        return updatedCount
     }
 
     suspend fun toggleSave(article: NewsArticle): Boolean {
@@ -187,7 +347,12 @@ class BayanRepository(
                 )
             )
         )
+        syncLocalBackupSnapshot()
         return nextSaved
+    }
+
+    companion object {
+        private const val CACHE_RETENTION_MS = 7L * 24L * 60L * 60L * 1000L
     }
 
     suspend fun fetchWeather(province: IraqiProvince): ProvinceWeather? =
@@ -247,6 +412,22 @@ class BayanRepository(
 
     suspend fun setLanguage(language: AppLanguage) {
         prefsRepo.setLanguage(language)
+    }
+
+    suspend fun setNotificationsEnabled(enabled: Boolean) {
+        prefsRepo.setNotificationsEnabled(enabled)
+    }
+
+    suspend fun setNotificationScope(scope: com.example.model.NotificationScope) {
+        prefsRepo.setNotificationScope(scope)
+    }
+
+    suspend fun setSourceEnabled(sourceId: String, enabled: Boolean) {
+        prefsRepo.setSourceEnabled(sourceId, enabled)
+    }
+
+    suspend fun enableAllSources() {
+        prefsRepo.enableAllSources()
     }
 
     suspend fun refreshSportsMatches(): Result<Int> {

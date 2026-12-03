@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppLanguage
 import com.example.model.BayanTab
 import com.example.model.NewsCategory
+import com.example.model.NotificationScope
 import com.example.model.SportsFilter
 import com.example.model.SportsMatch
 import com.example.ui.BayanUiState
@@ -112,6 +113,11 @@ class MainActivity : ComponentActivity() {
                         onSelectFontSize = viewModel::selectFontSize,
                         onVerifiedSourcesToggle = viewModel::setVerifiedSourcesOnly,
                         onAutoRefreshToggle = viewModel::setAutoRefreshEnabled,
+                        onNotificationsToggle = viewModel::setNotificationsEnabled,
+                        onNotificationScopeSelected = viewModel::setNotificationScope,
+                        onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
+                        onSourceToggle = viewModel::setSourceEnabled,
+                        onEnableAllSources = viewModel::enableAllSources,
                         onOpenArticle = viewModel::openArticle,
                         onCloseArticle = viewModel::closeArticle,
                         onToggleSave = viewModel::toggleSaveArticle,
@@ -145,6 +151,11 @@ fun BayanApp(
     onSelectFontSize: (com.example.model.ReadingFontSize) -> Unit,
     onVerifiedSourcesToggle: (Boolean) -> Unit,
     onAutoRefreshToggle: (Boolean) -> Unit,
+    onNotificationsToggle: (Boolean) -> Unit = {},
+    onNotificationScopeSelected: (NotificationScope) -> Unit = {},
+    onNotificationPermissionDenied: () -> Unit = {},
+    onSourceToggle: (String, Boolean) -> Unit = { _, _ -> },
+    onEnableAllSources: () -> Unit = {},
     onOpenArticle: (com.example.model.NewsArticle) -> Unit,
     onCloseArticle: () -> Unit,
     onToggleSave: (com.example.model.NewsArticle) -> Unit,
@@ -232,6 +243,14 @@ fun BayanApp(
                             },
                             onVerifiedSourcesToggle = onVerifiedSourcesToggle,
                             onAutoRefreshToggle = onAutoRefreshToggle,
+                            notificationsEnabled = uiState.notificationsEnabled,
+                            notificationScope = uiState.notificationScope,
+                            onNotificationsToggle = onNotificationsToggle,
+                            onNotificationScopeSelected = onNotificationScopeSelected,
+                            onNotificationPermissionDenied = onNotificationPermissionDenied,
+                            disabledSourceIds = uiState.disabledSourceIds,
+                            onSourceToggle = onSourceToggle,
+                            onEnableAllSources = onEnableAllSources,
                             isWeatherLoading = uiState.isWeatherLoading,
                             isDetectingLocation = uiState.isDetectingLocation,
                             onLocateGranted = onLocateGranted,
@@ -262,6 +281,8 @@ fun BayanApp(
                             articles = uiState.filteredArticles,
                             isLoading = uiState.isLoading,
                             hasLoadError = uiState.hasLoadError,
+                            isOfflineBackupActive = uiState.isOfflineBackupActive,
+                            lastCacheUpdatedEpochMs = uiState.lastCacheUpdatedEpochMs,
                             searchQuery = uiState.searchQuery,
                             onRefresh = onRefresh,
                             onArticleClick = onOpenArticle,

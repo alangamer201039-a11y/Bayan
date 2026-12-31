@@ -849,6 +849,12 @@ data class NewsArticle(
         relativeTime(AppLanguage.ARABIC, nowMs)
 
     fun relativeTime(language: AppLanguage, nowMs: Long = System.currentTimeMillis()): String {
+        if (publishedEpochMs <= 0L) {
+            return when (language) {
+                AppLanguage.ARABIC -> "تاريخ غير معروف"
+                AppLanguage.KURDISH -> "بەروار نەزانراوە"
+            }
+        }
         val diffMinutes = ((nowMs - publishedEpochMs) / 60_000L).coerceAtLeast(1L)
         return when (language) {
             AppLanguage.ARABIC -> when {

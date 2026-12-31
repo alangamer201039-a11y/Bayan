@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.remote.UrlPolicy
 import com.example.model.NewsArticle
 import com.example.model.NewsCategory
 import com.example.model.ReadingFontSize
@@ -363,9 +365,18 @@ fun ArticleDetailSheet(
                         )
                         Button(
                             onClick = {
-                                runCatching {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(article.link))
-                                    context.startActivity(intent)
+                                val url = UrlPolicy.parse(article.link)
+                                val opened = url != null && runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))
+                                    )
+                                }.isSuccess
+                                if (!opened) {
+                                    Toast.makeText(
+                                        context,
+                                        bayanString(R.string.error_open_link),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             },
                             shape = RoundedCornerShape(14.dp),

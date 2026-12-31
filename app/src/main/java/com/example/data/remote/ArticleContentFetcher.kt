@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import android.util.Base64
 import androidx.core.text.HtmlCompat
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,7 @@ class ArticleContentFetcher(
         .connectTimeout(7, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .enforceUrlPolicy()
         .build()
 ) {
     private val googleNewsSemaphore = Semaphore(2)
@@ -89,28 +90,13 @@ class ArticleContentFetcher(
     }
 
     private fun fetchHtmlPage(url: String): Pair<String, String>? {
-        val direct = executeHtmlRequest(requestUrl = url, resolvedFallbackUrl = null, maxAttempts = 2)
-        if (direct != null && !isBlockChallengePage(direct.second)) {
-            return direct
-        }
-        // Fallback via public CORS-safe HTML relays when direct publisher blocks or challenges
-        val encoded = runCatching { URLEncoder.encode(url, "UTF-8") }.getOrNull() ?: return direct
-        val relays = listOf(
-            "https://api.allorigins.win/raw?url=$encoded",
-            "https://corsproxy.io/?$encoded"
-        )
-        for (relayUrl in relays) {
-            val relayed = executeHtmlRequest(requestUrl = relayUrl, resolvedFallbackUrl = url, maxAttempts = 1)
-            if (relayed != null && !isBlockChallengePage(relayed.second)) {
-                return relayed
-            }
-        }
-        return direct
+        if (UrlPolicy.parse(url) == null) return null
+        return executeHtmlRequest(requestUrl = url, maxAttempts = 2)
+            ?.takeIf { !isBlockChallengePage(it.second) }
     }
 
     private fun executeHtmlRequest(
         requestUrl: String,
-        resolvedFallbackUrl: String?,
         maxAttempts: Int
     ): Pair<String, String>? {
         val isGoogleNews = requestUrl.contains("news.google.com", ignoreCase = true)
@@ -146,7 +132,7 @@ class ArticleContentFetcher(
                     ) {
                         return@use AttemptHtml.Failed
                     }
-                    val finalUrl = resolvedFallbackUrl ?: response.request.url.toString()
+                    val finalUrl = response.request.url.toString()
                     val rawBytes = response.body?.bytes() ?: return@use AttemptHtml.Failed
                     val capped = if (rawBytes.size > MAX_HTML_BYTES) rawBytes.copyOf(MAX_HTML_BYTES) else rawBytes
                     val html = decodeHtmlBytes(capped, contentType)

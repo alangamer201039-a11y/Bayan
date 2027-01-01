@@ -486,7 +486,7 @@ class ExampleRobolectricTest {
       title = "بغداد تطلق المرحلة الجديدة من طريق التنمية",
       summary = "تفاصيل المشروع الوطني الاستراتيجي في العراق.",
       link = "https://www.ina.iq/1",
-      imageUrl = "android.resource://${context.packageName}/${R.drawable.img_iraq_editorial_banner}"
+      imageUrl = "android.resource://${context.packageName}/${R.drawable.ic_iraq_flag}"
     )
     val withoutImage = NewsArticle(
       id = "no_img",
@@ -1496,7 +1496,7 @@ class ExampleRobolectricTest {
       summary = "تتضمن المرحلة الأولى تطوير صالات المسافرين والمدارج.",
       fullContent = "تفاصيل الخبر الكاملة هنا.",
       link = "https://ina.iq/basra",
-      imageUrl = "android.resource://${context.packageName}/${R.drawable.img_iraq_editorial_banner}"
+      imageUrl = "android.resource://${context.packageName}/${R.drawable.ic_iraq_flag}"
     )
 
     composeTestRule.setContent {

@@ -1,12 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,9 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,7 +67,6 @@ import com.example.ui.components.BreakingPulseBadge
 import com.example.ui.components.FeaturedHeroCard
 import com.example.ui.components.NewsArticleCard
 import com.example.ui.components.WeatherWidget
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -468,7 +465,7 @@ private fun OfficialCategoryBanner(
             R.string.banner_holidays_title,
             R.string.banner_holidays_subtitle,
             Icons.Rounded.EventAvailable,
-            EmeraldLive
+            MaterialTheme.colorScheme.primary
         )
         NewsCategory.DECISIONS_PROD -> Quadruple(
             R.string.banner_decisions_title,
@@ -562,21 +559,12 @@ private fun EmptySavedIllustrationState() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, bayanColors.glassBorder),
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .fillMaxWidth()
-                .height(190.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_empty_bookmarks),
-                contentDescription = bayanString(R.string.cd_empty_saved),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        Icon(
+            imageVector = Icons.Rounded.BookmarkBorder,
+            contentDescription = null,
+            tint = bayanColors.mutedText,
+            modifier = Modifier.size(56.dp)
+        )
         Spacer(modifier = Modifier.height(20.dp))
         Text(
             text = bayanString(R.string.empty_saved_title),

@@ -30,7 +30,7 @@ class LocationTracker(private val context: Context) {
 
         val lastKnown = bestLastKnownLocation(manager)
         if (lastKnown != null) {
-            return DeviceCoordinates(lastKnown.latitude, lastKnown.longitude)
+            return coarse(lastKnown)
         }
 
         val provider = when {
@@ -58,10 +58,16 @@ class LocationTracker(private val context: Context) {
             }
         } ?: return null
 
-        return DeviceCoordinates(freshLocation.latitude, freshLocation.longitude)
+        return coarse(freshLocation)
     }
 
     @SuppressLint("MissingPermission")
+    // About 1 km precision is enough for weather; nothing finer leaves the phone.
+    private fun coarse(location: Location) = DeviceCoordinates(
+        Math.round(location.latitude * 100) / 100.0,
+        Math.round(location.longitude * 100) / 100.0
+    )
+
     private fun bestLastKnownLocation(manager: LocationManager): Location? {
         val providers = listOf(
             LocationManager.NETWORK_PROVIDER,

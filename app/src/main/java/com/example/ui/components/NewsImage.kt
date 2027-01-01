@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -174,13 +173,7 @@ private fun LoadingShimmerBox() {
             .fillMaxSize()
             .graphicsLayer { alpha = shimmerAlpha.value }
             .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        bayanColors.pillBackground,
-                        bayanColors.accentBlue.copy(alpha = 0.14f),
-                        bayanColors.pillBackground
-                    )
-                )
+                bayanColors.pillBackground
             )
     )
 }

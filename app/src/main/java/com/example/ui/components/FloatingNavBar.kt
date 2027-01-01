@@ -63,9 +63,9 @@ fun FloatingNavBar(
         Surface(
             shape = CircleShape,
             color = bayanColors.glassSurface,
-            shadowElevation = 14.dp,
-            tonalElevation = 4.dp,
-            border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.25f)),
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+            border = BorderStroke(1.dp, bayanColors.glassBorder),
             modifier = Modifier
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()

@@ -61,7 +61,6 @@ import com.example.model.SportsMatch
 import com.example.model.TeamLineup
 import com.example.ui.LocalAppLanguage
 import com.example.ui.bayanString
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -194,7 +193,7 @@ fun MatchDetailSheet(
                                         fontWeight = FontWeight.Black,
                                         fontSize = 28.sp
                                     ),
-                                    color = if (match.status == MatchStatus.LIVE) EmeraldLive else MaterialTheme.colorScheme.onSurface
+                                    color = if (match.status == MatchStatus.LIVE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             } else {
                                 Text(
@@ -212,7 +211,7 @@ fun MatchDetailSheet(
                                     MatchStatus.SCHEDULED -> bayanString(R.string.sports_status_upcoming)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (match.status == MatchStatus.LIVE) EmeraldLive else bayanColors.accentEmber,
+                                color = if (match.status == MatchStatus.LIVE) MaterialTheme.colorScheme.primary else bayanColors.accentEmber,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -325,7 +324,7 @@ fun MatchDetailSheet(
                                     Icon(
                                         imageVector = Icons.Rounded.SportsSoccer,
                                         contentDescription = null,
-                                        tint = EmeraldLive,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
@@ -533,7 +532,7 @@ private fun LineupCard(lineup: TeamLineup) {
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
     val isOfficial = lineup.sourceType == LineupSourceType.OFFICIAL
-    val badgeColor = if (isOfficial) EmeraldLive else bayanColors.accentBlue
+    val badgeColor = if (isOfficial) MaterialTheme.colorScheme.primary else bayanColors.accentBlue
 
     Surface(
         shape = RoundedCornerShape(20.dp),

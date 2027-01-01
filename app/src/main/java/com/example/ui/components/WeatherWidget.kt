@@ -39,7 +39,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -55,7 +54,6 @@ import com.example.model.IraqiProvinces
 import com.example.model.ProvinceWeather
 import com.example.ui.LocalAppLanguage
 import com.example.ui.bayanString
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -115,7 +113,7 @@ fun WeatherWidget(
         border = BorderStroke(
             width = 1.dp,
             color = if (weather?.isFromGpsLocation == true) {
-                EmeraldLive.copy(alpha = 0.42f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
             } else {
                 bayanColors.accentBlue.copy(alpha = 0.30f)
             }
@@ -129,13 +127,7 @@ fun WeatherWidget(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            atmosphericTint.copy(alpha = 0.16f),
-                            MaterialTheme.colorScheme.surface,
-                            bayanColors.accentBlue.copy(alpha = 0.08f)
-                        )
-                    )
+                    MaterialTheme.colorScheme.surface
                 )
         ) {
             Column(
@@ -158,7 +150,7 @@ fun WeatherWidget(
                         Icon(
                             imageVector = Icons.Rounded.LocationOn,
                             contentDescription = bayanString(R.string.cd_province_pin),
-                            tint = if (weather?.isFromGpsLocation == true) EmeraldLive else bayanColors.accentEmber,
+                            tint = if (weather?.isFromGpsLocation == true) MaterialTheme.colorScheme.primary else bayanColors.accentEmber,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
@@ -188,14 +180,14 @@ fun WeatherWidget(
                             },
                             shape = CircleShape,
                             color = if (weather?.isFromGpsLocation == true) {
-                                EmeraldLive.copy(alpha = 0.16f)
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                             } else {
                                 bayanColors.pillBackground
                             },
                             border = BorderStroke(
                                 width = 1.dp,
                                 color = if (weather?.isFromGpsLocation == true) {
-                                    EmeraldLive.copy(alpha = 0.55f)
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                 } else {
                                     bayanColors.glassBorder
                                 }
@@ -212,21 +204,21 @@ fun WeatherWidget(
                                 if (isDetectingLocation) {
                                     CircularProgressIndicator(
                                         strokeWidth = 2.dp,
-                                        color = EmeraldLive,
+                                        color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(13.dp)
                                     )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Rounded.MyLocation,
                                         contentDescription = bayanString(R.string.cd_weather_locate),
-                                        tint = if (weather?.isFromGpsLocation == true) EmeraldLive else bayanColors.accentBlue,
+                                        tint = if (weather?.isFromGpsLocation == true) MaterialTheme.colorScheme.primary else bayanColors.accentBlue,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
                                 Text(
                                     text = bayanString(R.string.weather_locate_action),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (weather?.isFromGpsLocation == true) EmeraldLive else MaterialTheme.colorScheme.onSurface,
+                                    color = if (weather?.isFromGpsLocation == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -349,7 +341,7 @@ fun WeatherWidget(
                             WeatherStatChip(
                                 icon = Icons.Rounded.Air,
                                 label = bayanString(R.string.weather_wind_format, wind),
-                                tint = EmeraldLive
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -409,16 +401,16 @@ private fun weatherVisuals(
         WeatherVisual(Icons.Rounded.NightsStay, defaultBlue, defaultBlue)
     }
     1, 2, 3 -> WeatherVisual(Icons.Rounded.Cloud, defaultBlue, defaultBlue)
-    45, 48 -> WeatherVisual(Icons.Rounded.Grain, Color(0xFF94A3B8), Color(0xFF64748B))
+    45, 48 -> WeatherVisual(Icons.Rounded.Grain, bayanColors.mutedText, bayanColors.mutedText)
     51, 53, 55, 61, 63, 65, 80, 81, 82 -> WeatherVisual(
         Icons.Rounded.WaterDrop,
-        Color(0xFF38BDF8),
-        Color(0xFF0284C7)
+        bayanColors.accentBlue,
+        bayanColors.accentBlue
     )
     95, 96, 99 -> WeatherVisual(
         Icons.Rounded.Thunderstorm,
-        Color(0xFFA855F7),
-        Color(0xFF7E22CE)
+        bayanColors.accentBlue,
+        bayanColors.accentBlue
     )
     else -> WeatherVisual(Icons.Rounded.Thermostat, defaultBlue, defaultBlue)
 }

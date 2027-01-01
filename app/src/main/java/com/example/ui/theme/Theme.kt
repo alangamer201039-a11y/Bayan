@@ -22,26 +22,26 @@ data class BayanExtendedColors(
 
 val LocalBayanColors = staticCompositionLocalOf {
     BayanExtendedColors(
-        glassSurface = DarkSurface.copy(alpha = 0.85f),
+        glassSurface = DarkSurface,
         glassBorder = DarkBorder,
         mutedText = DarkMuted,
-        accentBlue = CobaltBlueBright,
-        accentEmber = SaffronEmber,
+        accentBlue = AccentOnDark,
+        accentEmber = AccentOnDark,
         pillBackground = DarkSurfaceVariant,
         isDark = true
     )
 }
 
 private val BayanDarkColorScheme = darkColorScheme(
-    primary = CobaltBlueBright,
+    primary = AccentOnDark,
     onPrimary = Color.White,
-    primaryContainer = CobaltBlue.copy(alpha = 0.22f),
-    onPrimaryContainer = CobaltBlueSoft,
-    secondary = SaffronEmber,
+    primaryContainer = AccentOnDark.copy(alpha = 0.22f),
+    onPrimaryContainer = AccentTextOnDark,
+    secondary = AccentOnDark,
     onSecondary = Color.White,
-    secondaryContainer = SaffronEmber.copy(alpha = 0.18f),
-    onSecondaryContainer = SaffronEmberSoft,
-    tertiary = EmeraldLive,
+    secondaryContainer = AccentOnDark.copy(alpha = 0.22f),
+    onSecondaryContainer = AccentTextOnDark,
+    tertiary = AccentOnDark,
     background = DarkBackground,
     onBackground = DarkForeground,
     surface = DarkSurface,
@@ -49,20 +49,20 @@ private val BayanDarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkMuted,
     outline = DarkBorder,
-    error = ErrorRed,
+    error = AlertRed,
     onError = Color.White
 )
 
 private val BayanLightColorScheme = lightColorScheme(
-    primary = CobaltBlue,
+    primary = Accent,
     onPrimary = Color.White,
-    primaryContainer = CobaltBlue.copy(alpha = 0.12f),
-    onPrimaryContainer = CobaltBlue,
-    secondary = SaffronEmber,
+    primaryContainer = Accent.copy(alpha = 0.10f),
+    onPrimaryContainer = Accent,
+    secondary = Accent,
     onSecondary = Color.White,
-    secondaryContainer = SaffronEmber.copy(alpha = 0.14f),
-    onSecondaryContainer = Color(0xFFC2410C),
-    tertiary = EmeraldLive,
+    secondaryContainer = Accent.copy(alpha = 0.10f),
+    onSecondaryContainer = Accent,
+    tertiary = Accent,
     background = LightBackground,
     onBackground = LightForeground,
     surface = LightSurface,
@@ -70,7 +70,7 @@ private val BayanLightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightMuted,
     outline = LightBorder,
-    error = ErrorRed,
+    error = AlertRed,
     onError = Color.White
 )
 
@@ -82,21 +82,21 @@ fun BayanTheme(
     val colorScheme = if (darkTheme) BayanDarkColorScheme else BayanLightColorScheme
     val extendedColors = if (darkTheme) {
         BayanExtendedColors(
-            glassSurface = DarkSurface.copy(alpha = 0.86f),
+            glassSurface = DarkSurface,
             glassBorder = DarkBorder,
             mutedText = DarkMuted,
-            accentBlue = CobaltBlueBright,
-            accentEmber = SaffronEmber,
+            accentBlue = AccentOnDark,
+            accentEmber = AccentOnDark,
             pillBackground = DarkSurfaceVariant,
             isDark = true
         )
     } else {
         BayanExtendedColors(
-            glassSurface = LightSurface.copy(alpha = 0.92f),
+            glassSurface = LightSurface,
             glassBorder = LightBorder,
             mutedText = LightMuted,
-            accentBlue = CobaltBlue,
-            accentEmber = SaffronEmber,
+            accentBlue = Accent,
+            accentEmber = Accent,
             pillBackground = LightSurfaceVariant,
             isDark = false
         )

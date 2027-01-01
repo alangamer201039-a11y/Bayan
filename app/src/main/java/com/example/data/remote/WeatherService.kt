@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import com.example.model.AppLanguage
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
@@ -42,6 +43,7 @@ object WeatherClient {
         .build()
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .enforceUrlPolicy()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()

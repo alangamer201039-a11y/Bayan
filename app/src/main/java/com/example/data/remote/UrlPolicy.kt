@@ -4,6 +4,10 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import java.io.IOException
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -19,12 +23,23 @@ object UrlPolicy {
         if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
         if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return null
         if (!host.contains('.') && !host.contains(':')) return null
+        if (isPrivateIpLiteral(host)) return null
         return url
     }
 
+    private val ipv4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+
+    // Literal addresses only, so no DNS lookup happens here.
+    private fun isPrivateIpLiteral(host: String): Boolean =
+        (ipv4.matches(host) || host.contains(':')) &&
+            runCatching { InetAddress.getByName(host).isInternal() }.getOrDefault(true)
+
+    private fun InetAddress.isCarrierNat(): Boolean =
+        address.size == 4 && address[0].toInt() == 100 && (address[1].toInt() and 0xc0) == 64
+
     private fun InetAddress.isInternal(): Boolean =
         isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress ||
-            isSiteLocalAddress || isMulticastAddress ||
+            isSiteLocalAddress || isMulticastAddress || isCarrierNat() ||
             (this is Inet6Address && (address[0].toInt() and 0xfe) == 0xfc)
 
     private val upgradeToHttps = Interceptor { chain ->
@@ -48,8 +63,34 @@ object UrlPolicy {
         chain.proceed(chain.request())
     }
 
+    /** Largest response the app will read, after decompression. */
+    const val MAX_RESPONSE_BYTES = 12L * 1024 * 1024
+
+    // A hostile or broken server must not be able to exhaust the phone's memory.
+    private val sizeLimit = Interceptor { chain ->
+        val response = chain.proceed(chain.request())
+        val body = response.body ?: return@Interceptor response
+        if (body.contentLength() > MAX_RESPONSE_BYTES) {
+            response.close()
+            throw IOException("Response too large")
+        }
+        val limited = object : ForwardingSource(body.source()) {
+            private var total = 0L
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                val read = super.read(sink, byteCount)
+                if (read > 0) total += read
+                if (total > MAX_RESPONSE_BYTES) throw IOException("Response too large")
+                return read
+            }
+        }
+        response.newBuilder()
+            .body(limited.buffer().asResponseBody(body.contentType(), body.contentLength()))
+            .build()
+    }
+
     fun OkHttpClient.Builder.enforceUrlPolicy(): OkHttpClient.Builder =
         addInterceptor(upgradeToHttps)
+            .addInterceptor(sizeLimit)
             .addNetworkInterceptor(publicHttpsOnly)
             .followSslRedirects(false)
 }

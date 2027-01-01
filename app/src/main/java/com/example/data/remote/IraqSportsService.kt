@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import com.example.model.IraqSportsLocalizer
 import com.example.model.LineupPlayer
 import com.example.model.LineupSourceType
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
 
 class IraqSportsService(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .enforceUrlPolicy()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .followRedirects(true)
@@ -757,7 +759,7 @@ class IraqSportsService(
     private fun fetchUrl(url: String): String? {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "BayanIraqApp/1.0 (+https://bayaniraq.app)")
+            .header("User-Agent", "BayanIraqApp/1.0")
             .header("Accept", "application/json")
             .build()
         return runCatching {

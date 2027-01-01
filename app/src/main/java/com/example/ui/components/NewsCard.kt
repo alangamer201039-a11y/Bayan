@@ -48,7 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.NewsArticle
-import com.example.model.NewsCategory
+import com.example.model.NewsCategorizer
 import com.example.model.SourceTrustLevel
 import com.example.ui.LocalAppLanguage
 import com.example.ui.bayanString
@@ -64,7 +64,7 @@ fun FeaturedHeroCard(
 ) {
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
-    val categoryLabel = NewsCategory.fromId(article.categoryId).label(language)
+    val categoryLabel = NewsCategorizer.label(article.title, article.summary, language)
     val sanitizedImageUrl = remember(article.imageUrl) {
         com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl(
             url = article.imageUrl,
@@ -237,7 +237,7 @@ fun NewsArticleCard(
 ) {
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
-    val categoryLabel = NewsCategory.fromId(article.categoryId).label(language)
+    val categoryLabel = NewsCategorizer.label(article.title, article.summary, language)
     val sanitizedImageUrl = remember(article.imageUrl) {
         com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl(
             url = article.imageUrl,

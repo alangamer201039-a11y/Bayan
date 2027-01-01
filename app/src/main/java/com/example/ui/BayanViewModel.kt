@@ -22,6 +22,7 @@ import com.example.model.IraqSportsLocalizer
 import com.example.model.IraqiProvinces
 import com.example.model.MatchStatus
 import com.example.model.NewsArticle
+import com.example.model.NewsCategorizer
 import com.example.model.NewsCategory
 import com.example.model.NotificationScope
 import com.example.model.ProvinceWeather
@@ -30,6 +31,7 @@ import com.example.model.SourceTrustLevel
 import com.example.model.SportsFilter
 import com.example.model.SportsMatch
 import com.example.model.TrustedSources
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -181,41 +184,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             BayanTab.HOME -> {
                 when (tr.selectedCategory) {
                     NewsCategory.ALL -> deduplicatedPool
-                    NewsCategory.HOLIDAYS -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.HOLIDAYS.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                txt.contains("عطلة") || txt.contains("تعطيل") || txt.contains("العطل") ||
-                                    txt.contains("التربية") || txt.contains("إجازة رسمية") ||
-                                    txt.contains("پشوو") || txt.contains("ڕاگرتنی دەوام") ||
-                                    txt.contains("وەزارەتی پەروەردە")
-                            }
+                    else -> deduplicatedPool.filter {
+                        tr.selectedCategory in NewsCategorizer.sectionsOf(it.title, it.summary)
                     }
-                    NewsCategory.DECISIONS_PROD -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.DECISIONS_PROD.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                txt.contains("مجلس الوزراء") || txt.contains("مجلس وزراء") ||
-                                    txt.contains("دائرة الإعلام والمعلومات") || txt.contains("قرار") ||
-                                    txt.contains("إنتاج") || txt.contains("انتاج") ||
-                                    txt.contains("مشروع") || txt.contains("صناعة") ||
-                                    txt.contains("زراعة") || txt.contains("كهرباء") ||
-                                    txt.contains("ئەنجومەنی وەزیران") || txt.contains("حکومەتی هەرێم") ||
-                                    txt.contains("فەرمانگەی میدیا و زانیاری") || txt.contains("بڕیار") ||
-                                    txt.contains("پڕۆژە") || txt.contains("بەرهەم")
-                            }
-                    }
-                    NewsCategory.GOVERNORATES -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.GOVERNORATES.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                IraqiProvinces.all.any { prov ->
-                                    val primaryAr = prov.nameAr.substringBefore(" (")
-                                    val primaryCkb = prov.nameCkb.substringBefore(" (")
-                                    txt.contains(primaryAr) || txt.contains(primaryCkb) ||
-                                        (prov.nameAr.contains("نينوى") && (txt.contains("نينوى") || txt.contains("نەینەوا"))) ||
-                                        (prov.nameAr.contains("الديوانية") && (txt.contains("الديوانية") || txt.contains("دیوانیە")))
-                                }
-                            }
-                    }
-                    else -> deduplicatedPool.filter { it.categoryId == tr.selectedCategory.id }
                 }
             }
             BayanTab.SETTINGS -> emptyList()
@@ -232,7 +203,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val rawSportsNews = deduplicatedPool.filter { it.categoryId == NewsCategory.SPORTS.id }
+        val rawSportsNews = deduplicatedPool.filter {
+            NewsCategory.SPORTS in NewsCategorizer.sectionsOf(it.title, it.summary)
+        }
         val sportsNews = if (query.isEmpty()) {
             rawSportsNews
         } else {
@@ -308,7 +281,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             isFullArticleLoading = tr.isFullArticleLoading && opened != null,
             toastMessage = tr.toastMessage
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = BayanUiState(isLoading = false, isWeatherLoading = true, isSportsLoading = true)

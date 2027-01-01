@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.UrlPolicy
 import com.example.model.NewsArticle
-import com.example.model.NewsCategory
+import com.example.model.NewsCategorizer
 import com.example.model.ReadingFontSize
 import com.example.model.SourceTrustLevel
 import com.example.ui.LocalAppLanguage
@@ -79,7 +79,7 @@ fun ArticleDetailSheet(
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val categoryLabel = NewsCategory.fromId(article.categoryId).label(language)
+    val categoryLabel = NewsCategorizer.label(article.title, article.summary, language)
     val shareChooserTitle = bayanString(R.string.share_chooser_title)
 
     ModalBottomSheet(

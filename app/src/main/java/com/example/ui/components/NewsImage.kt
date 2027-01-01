@@ -15,7 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -118,7 +118,6 @@ fun BayanNewsImage(
     val request = remember(effectiveUrl, context) {
         ImageRequest.Builder(context)
             .data(effectiveUrl)
-            .allowHardware(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
@@ -161,7 +160,7 @@ fun BayanNewsImage(
 private fun LoadingShimmerBox() {
     val bayanColors = LocalBayanColors.current
     val transition = rememberInfiniteTransition(label = "news_img_shimmer")
-    val shimmerAlpha by transition.animateFloat(
+    val shimmerAlpha = transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.7f,
         animationSpec = infiniteRepeatable(
@@ -173,7 +172,7 @@ private fun LoadingShimmerBox() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(shimmerAlpha)
+            .graphicsLayer { alpha = shimmerAlpha.value }
             .background(
                 Brush.linearGradient(
                     colors = listOf(

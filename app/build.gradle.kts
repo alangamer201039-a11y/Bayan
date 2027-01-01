@@ -56,6 +56,12 @@ android {
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
     }
+    // Installable test build that runs at near release speed: not debuggable, no R8.
+    create("speed") {
+      initWith(getByName("debug"))
+      isDebuggable = false
+      matchingFallbacks += listOf("release")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11

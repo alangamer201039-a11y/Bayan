@@ -110,14 +110,7 @@ fun WeatherWidget(
         onClick = onProvinceClick,
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (weather?.isFromGpsLocation == true) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
-            } else {
-                bayanColors.accentBlue.copy(alpha = 0.30f)
-            }
-        ),
+        border = BorderStroke(1.dp, bayanColors.glassBorder),
         tonalElevation = 2.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -262,8 +255,8 @@ fun WeatherWidget(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = iconTint.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, iconTint.copy(alpha = 0.35f)),
+                            color = bayanColors.pillBackground,
+                            border = BorderStroke(1.dp, bayanColors.glassBorder),
                             modifier = Modifier.size(52.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {

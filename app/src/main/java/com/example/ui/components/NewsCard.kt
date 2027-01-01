@@ -83,7 +83,7 @@ fun FeaturedHeroCard(
         onClick = onArticleClick,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, bayanColors.glassBorder),
         shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -248,7 +248,7 @@ fun NewsArticleCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (article.isBreaking) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else bayanColors.glassBorder
+            color = bayanColors.glassBorder
         ),
         tonalElevation = 1.dp,
         modifier = modifier
@@ -279,13 +279,13 @@ fun NewsArticleCard(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.28f))
+                        color = bayanColors.pillBackground,
+                        border = BorderStroke(1.dp, bayanColors.glassBorder)
                     ) {
                         Text(
                             text = categoryLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = bayanColors.mutedText,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -403,7 +403,8 @@ fun SourceTrustBadge(
 ) {
     val bayanColors = LocalBayanColors.current
     val isOfficial = trustLevel == SourceTrustLevel.OFFICIAL
-    val badgeColor = if (isOfficial) MaterialTheme.colorScheme.primary else bayanColors.accentBlue
+    // Trust badges stay grey so that red "breaking" is the only coloured label
+    val badgeColor = if (onDarkSurface) Color.White else bayanColors.mutedText
     val label = when (trustLevel) {
         SourceTrustLevel.OFFICIAL -> bayanString(R.string.trust_official_badge)
         SourceTrustLevel.VERIFIED -> bayanString(R.string.trust_verified_badge)

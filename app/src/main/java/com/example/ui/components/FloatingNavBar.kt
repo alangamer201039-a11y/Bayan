@@ -1,6 +1,7 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -53,25 +54,28 @@ fun FloatingNavBar(
 ) {
     val bayanColors = LocalBayanColors.current
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center
+    // Docked to the bottom edge so cards never show around it
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = bayanColors.glassSurface,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp
     ) {
-        Surface(
-            shape = CircleShape,
-            color = bayanColors.glassSurface,
-            shadowElevation = 0.dp,
-            tonalElevation = 0.dp,
-            border = BorderStroke(1.dp, bayanColors.glassBorder),
+        Column(
             modifier = Modifier
-                .widthIn(max = 460.dp)
                 .fillMaxWidth()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(bayanColors.glassBorder)
+            )
             Row(
                 modifier = Modifier
+                    .widthIn(max = 460.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,

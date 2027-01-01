@@ -117,6 +117,21 @@ object NewsCategorizer {
         return result
     }
 
+    private val provinceMatchers = ConcurrentHashMap<String, List<Regex>>()
+
+    /** True when the headline names the province, in Arabic or Kurdish. */
+    fun mentionsProvince(title: String, nameAr: String, nameCkb: String): Boolean {
+        val matchers = provinceMatchers.getOrPut(nameAr) {
+            fun names(value: String) = value.replace(")", "").split(" (")
+            listOf(
+                arabic(*names(nameAr).map { it.removePrefix("ال") }.toTypedArray()),
+                kurdish(*names(nameCkb).toTypedArray())
+            )
+        }
+        val headline = normalize(title)
+        return matchers.any { it.containsMatchIn(headline) }
+    }
+
     fun label(title: String, summary: String, language: AppLanguage): String =
         sectionsOf(title, summary).firstOrNull()?.label(language) ?: when (language) {
             AppLanguage.ARABIC -> "أخبار العراق"

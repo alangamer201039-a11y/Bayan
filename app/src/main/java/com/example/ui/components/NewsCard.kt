@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -55,6 +56,11 @@ import com.example.ui.bayanString
 import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
+/** Ids of articles the reader has already opened; their cards are dimmed. */
+val LocalReadArticleIds = compositionLocalOf<Set<String>> { emptySet() }
+
+private const val READ_ALPHA = 0.55f
+
 @Composable
 fun FeaturedHeroCard(
     article: NewsArticle,
@@ -71,6 +77,7 @@ fun FeaturedHeroCard(
             allowLocalResource = true
         )
     }
+    val isRead = article.id in LocalReadArticleIds.current
     var imageLoadFailed by remember(sanitizedImageUrl) { mutableStateOf(false) }
     val showImage = sanitizedImageUrl != null && !imageLoadFailed
 
@@ -82,6 +89,7 @@ fun FeaturedHeroCard(
         shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (isRead) READ_ALPHA else 1f)
             .testTag("featured_article_card_${article.id}")
     ) {
         Box(
@@ -244,6 +252,7 @@ fun NewsArticleCard(
             allowLocalResource = true
         )
     }
+    val isRead = article.id in LocalReadArticleIds.current
     var imageLoadFailed by remember(sanitizedImageUrl) { mutableStateOf(false) }
     val showImage = sanitizedImageUrl != null && !imageLoadFailed
 
@@ -258,6 +267,7 @@ fun NewsArticleCard(
         tonalElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (isRead) READ_ALPHA else 1f)
             .testTag("article_card_${article.id}")
     ) {
         Column(

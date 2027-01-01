@@ -670,6 +670,16 @@ object OfficialFeeds {
         return filterEnabled(raw, disabledSourceIds)
     }
 
+    /** News search for one province, in the reader's language. */
+    fun provinceFeed(provinceName: String, language: AppLanguage): FeedEndpoint {
+        val province = IraqiProvinces.findByName(provinceName)
+        val url = when (language) {
+            AppLanguage.ARABIC -> gn(province.nameAr.replace(")", "").split(" (").joinToString(" OR "))
+            AppLanguage.KURDISH -> gnCkb(province.nameCkb.replace(")", "").split(" (").joinToString(" OR "))
+        }
+        return FeedEndpoint(url = url, filterIraqOnly = true)
+    }
+
     fun unifiedFeedsFor(
         category: NewsCategory,
         disabledSourceIds: Set<String> = emptySet()
@@ -699,6 +709,7 @@ enum class NewsCategory(
     val rssQueryCkb: String?
 ) {
     ALL("all", "الكل", "هەموو", null, null),
+    MY_PROVINCE("my", "محافظتي", "پارێزگاکەم", null, null),
     BREAKING("brk", "عاجل العراق", "بەپەلەی عێراق", "العراق", "عێراق OR هەرێمی کوردستان"),
     HOLIDAYS("hol", "العطل الرسمية", "پشووە فەرمییەکان", "عطلة رسمية OR تعطيل الدوام العراق OR وزارة التربية العراقية", "پشووی فەرمی OR ڕاگرتنی دەوام کوردستان OR عێراق"),
     DECISIONS_PROD("dec", "القرارات والإنتاج", "بڕیار و بەرهەمهێنان", "قرارات مجلس الوزراء العراق OR الإنتاج الوطني العراق", "ئەنجومەنی وەزیران کوردستان OR عێراق OR پڕۆژە"),

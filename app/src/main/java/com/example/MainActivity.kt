@@ -57,6 +57,7 @@ import com.example.ui.resourcesForLanguage
 import com.example.ui.screens.IraqSportsScreen
 import com.example.ui.screens.NewsFeedScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.components.LocalReadArticleIds
 import com.example.ui.theme.BayanTheme
 import com.example.ui.theme.LocalBayanColors
 import kotlinx.coroutines.delay
@@ -103,7 +104,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Rtl,
                 LocalAppLanguage provides uiState.language,
-                LocalLocalizedResources provides localizedResources
+                LocalLocalizedResources provides localizedResources,
+                LocalReadArticleIds provides uiState.readArticleIds
             ) {
                 BayanTheme(darkTheme = uiState.isDarkTheme) {
                     BayanApp(

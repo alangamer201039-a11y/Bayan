@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocationCity
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -374,7 +375,11 @@ fun BayanTopHeader(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = category.label(language),
+                                    text = if (category == NewsCategory.MY_PROVINCE) {
+                                        "${category.label(language)}: $displayProvince"
+                                    } else {
+                                        category.label(language)
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (selected) Color.White else bayanColors.mutedText
                                 )
@@ -425,6 +430,7 @@ private fun HeaderIconCircle(
 
 private fun categoryIcon(category: NewsCategory) = when (category) {
     NewsCategory.ALL -> Icons.Rounded.Newspaper
+    NewsCategory.MY_PROVINCE -> Icons.Rounded.Place
     NewsCategory.BREAKING -> Icons.Rounded.LocalFireDepartment
     NewsCategory.HOLIDAYS -> Icons.Rounded.EventAvailable
     NewsCategory.DECISIONS_PROD -> Icons.Rounded.AccountBalance

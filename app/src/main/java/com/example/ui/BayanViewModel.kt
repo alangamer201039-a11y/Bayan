@@ -54,6 +54,7 @@ data class BayanUiState(
     val searchQuery: String = "",
     val isDarkTheme: Boolean = true,
     val selectedProvince: String = "صلاح الدين",
+    val readArticleIds: Set<String> = emptySet(),
     val fontSize: ReadingFontSize = ReadingFontSize.MEDIUM,
     val verifiedSourcesOnly: Boolean = true,
     val autoRefreshEnabled: Boolean = true,
@@ -184,6 +185,12 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             BayanTab.HOME -> {
                 when (tr.selectedCategory) {
                     NewsCategory.ALL -> deduplicatedPool
+                    NewsCategory.MY_PROVINCE -> {
+                        val province = IraqiProvinces.findByName(prefs.selectedProvince)
+                        deduplicatedPool.filter {
+                            NewsCategorizer.mentionsProvince(it.title, province.nameAr, province.nameCkb)
+                        }
+                    }
                     else -> deduplicatedPool.filter {
                         tr.selectedCategory in NewsCategorizer.sectionsOf(it.title, it.summary)
                     }
@@ -253,6 +260,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             searchQuery = tr.searchQuery,
             isDarkTheme = prefs.isDarkTheme,
             selectedProvince = prefs.selectedProvince,
+            readArticleIds = prefs.readArticleIds,
             fontSize = prefs.fontSize,
             verifiedSourcesOnly = prefs.verifiedSourcesOnly,
             autoRefreshEnabled = prefs.autoRefreshEnabled,
@@ -314,6 +322,10 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                 .map { it.selectedProvince }
                 .distinctUntilChanged()
                 .collect { provinceName ->
+                    // Also covers a province changed by GPS detection.
+                    if (transient.value.selectedCategory == NewsCategory.MY_PROVINCE) {
+                        refreshNews(manual = false, background = true)
+                    }
                     val currentWeather = transient.value.weather
                     if (currentWeather == null || !currentWeather.isFromGpsLocation || currentWeather.provinceName != provinceName) {
                         loadWeatherForProvince(provinceName)
@@ -791,6 +803,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             openedArticleId = article.id,
             isFullArticleLoading = needsFullText
         )
+        viewModelScope.launch { repository.markArticleRead(article.id) }
         if (needsEnrichment) {
             val targetLanguage = uiState.value.language
             viewModelScope.launch {

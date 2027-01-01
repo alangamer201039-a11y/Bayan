@@ -74,9 +74,10 @@ class RssNewsService(
         language: AppLanguage = AppLanguage.ARABIC,
         disabledSourceIds: Set<String> = emptySet(),
         sourceTimeoutMs: Long = SOURCE_TIMEOUT_MS,
-        fastSourcesThreshold: Int = FAST_SOURCES_THRESHOLD
+        fastSourcesThreshold: Int = FAST_SOURCES_THRESHOLD,
+        extraEndpoints: List<Pair<NewsCategory, FeedEndpoint>> = emptyList()
     ): Flow<ProgressiveFeedBatch> = channelFlow {
-        val tasks = buildEndpointTasks(
+        val tasks = extraEndpoints + buildEndpointTasks(
             categories = categories,
             verifiedSourcesOnly = verifiedSourcesOnly,
             disabledSourceIds = disabledSourceIds

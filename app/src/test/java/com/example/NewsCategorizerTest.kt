@@ -33,4 +33,11 @@ class NewsCategorizerTest {
     fun kurdishSuffixes() {
         assertEquals(setOf(NewsCategory.HOLIDAYS), sections("پشووی فەرمی ڕاگەیەندرا"))
     }
+
+    @Test
+    fun provinceNamesMatchWithPrefixes() {
+        assertEquals(true, NewsCategorizer.mentionsProvince("مشروع جديد للموصل", "الموصل (نينوى)", "مووسڵ (نەینەوا)"))
+        assertEquals(true, NewsCategorizer.mentionsProvince("أمطار في صلاح الدين", "صلاح الدين", "سەڵاحەدین"))
+        assertEquals(false, NewsCategorizer.mentionsProvince("أمطار في البصرة", "بغداد", "بەغدا"))
+    }
 }

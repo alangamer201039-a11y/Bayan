@@ -25,10 +25,15 @@ data class UserPreferences(
     val language: AppLanguage = AppLanguage.ARABIC,
     val notificationsEnabled: Boolean = false,
     val notificationScope: NotificationScope = NotificationScope.BREAKING_ONLY,
-    val disabledSourceIds: Set<String> = emptySet()
+    val disabledSourceIds: Set<String> = emptySet(),
+    val readArticleIds: Set<String> = emptySet()
 )
 
 class UserPreferencesRepository(private val context: Context) {
+    private companion object {
+        const val MAX_READ_IDS = 1000
+    }
+
     private object Keys {
         val SELECTED_PROVINCE = stringPreferencesKey("selected_province")
         val IS_DARK_THEME = booleanPreferencesKey("is_dark_theme")
@@ -39,6 +44,7 @@ class UserPreferencesRepository(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_SCOPE = stringPreferencesKey("notification_scope")
         val DISABLED_SOURCE_IDS = stringSetPreferencesKey("disabled_source_ids")
+        val READ_ARTICLE_IDS = stringPreferencesKey("read_article_ids")
     }
 
     val userPreferences: Flow<UserPreferences> = context.bayanPrefsDataStore.data.map { prefs ->
@@ -53,9 +59,22 @@ class UserPreferencesRepository(private val context: Context) {
             notificationScope = NotificationScope.fromKey(
                 prefs[Keys.NOTIFICATION_SCOPE] ?: NotificationScope.BREAKING_ONLY.key
             ),
-            disabledSourceIds = prefs[Keys.DISABLED_SOURCE_IDS] ?: emptySet()
+            disabledSourceIds = prefs[Keys.DISABLED_SOURCE_IDS] ?: emptySet(),
+            readArticleIds = prefs[Keys.READ_ARTICLE_IDS].toIdList().toSet()
         )
     }
+
+    /** Keeps the most recently read ids only, so the file stays small. */
+    suspend fun markArticleRead(id: String) {
+        context.bayanPrefsDataStore.edit { prefs ->
+            val ids = prefs[Keys.READ_ARTICLE_IDS].toIdList()
+            if (id !in ids) {
+                prefs[Keys.READ_ARTICLE_IDS] = (ids + id).takeLast(MAX_READ_IDS).joinToString("\n")
+            }
+        }
+    }
+
+    private fun String?.toIdList(): List<String> = this?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
 
     suspend fun setSelectedProvince(province: String) {
         context.bayanPrefsDataStore.edit { prefs ->

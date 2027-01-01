@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.colorResource
+import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -144,29 +150,32 @@ fun BayanTopHeader(
                             .padding(horizontal = 4.dp, vertical = 4.dp)
                             .testTag("brand_logo")
                     ) {
-                        IraqFlagBadge(
-                            width = 33.dp,
-                            height = 22.dp,
-                            cornerRadius = 6.dp,
-                            modifier = Modifier.testTag("header_iraq_flag")
-                        )
-                        Text(
-                            text = bayanString(R.string.brand_title),
-                            style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.Black
-                        )
                         Box(
                             modifier = Modifier
-                                .width(1.5.dp)
-                                .height(16.dp)
-                                .background(bayanColors.glassBorder)
-                        )
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colorResource(R.color.brand_green)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_stat_bayan),
+                                contentDescription = null,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                         Text(
-                            text = bayanString(R.string.brand_region),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = bayanColors.accentEmber,
-                            fontWeight = FontWeight.Bold
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    append(bayanString(R.string.brand_title))
+                                }
+                                append(" ")
+                                withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = bayanColors.mutedText)) {
+                                    append(bayanString(R.string.brand_region))
+                                }
+                            },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1
                         )
                     }
 

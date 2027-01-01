@@ -634,7 +634,6 @@ class ExampleRobolectricTest {
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("brand_logo").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("header_iraq_flag", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test

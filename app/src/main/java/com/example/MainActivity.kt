@@ -57,6 +57,7 @@ import com.example.ui.screens.IraqSportsScreen
 import com.example.ui.screens.NewsFeedScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.components.LocalReadArticleIds
+import com.example.ui.theme.BayanBarTheme
 import com.example.ui.theme.BayanTheme
 import com.example.ui.theme.LocalBayanColors
 import kotlinx.coroutines.delay
@@ -83,10 +84,7 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     enableEdgeToEdge(
-                        statusBarStyle = SystemBarStyle.light(
-                            AndroidColor.TRANSPARENT,
-                            AndroidColor.TRANSPARENT
-                        ),
+                        statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
                         navigationBarStyle = SystemBarStyle.light(
                             AndroidColor.TRANSPARENT,
                             AndroidColor.TRANSPARENT
@@ -204,24 +202,26 @@ fun BayanApp(
             )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            BayanTopHeader(
-                selectedProvince = uiState.selectedProvince,
-                weather = uiState.weather,
-                isDarkTheme = uiState.isDarkTheme,
-                isLoading = uiState.isLoading,
-                isSearchVisible = uiState.isSearchVisible,
-                searchQuery = uiState.searchQuery,
-                showCategories = uiState.activeTab == BayanTab.HOME,
-                selectedCategory = uiState.selectedCategory,
-                onBrandClick = { onSelectTab(BayanTab.HOME) },
-                onProvinceClick = { onSelectTab(BayanTab.SETTINGS) },
-                onRefreshClick = onRefresh,
-                onSearchToggleClick = onToggleSearch,
-                onThemeToggleClick = onToggleTheme,
-                onSearchQueryChange = onSearchQueryChange,
-                onClearSearch = onClearSearch,
-                onCategorySelected = onSelectCategory
-            )
+            BayanBarTheme {
+                BayanTopHeader(
+                    selectedProvince = uiState.selectedProvince,
+                    weather = uiState.weather,
+                    isDarkTheme = uiState.isDarkTheme,
+                    isLoading = uiState.isLoading,
+                    isSearchVisible = uiState.isSearchVisible,
+                    searchQuery = uiState.searchQuery,
+                    showCategories = uiState.activeTab == BayanTab.HOME,
+                    selectedCategory = uiState.selectedCategory,
+                    onBrandClick = { onSelectTab(BayanTab.HOME) },
+                    onProvinceClick = { onSelectTab(BayanTab.SETTINGS) },
+                    onRefreshClick = onRefresh,
+                    onSearchToggleClick = onToggleSearch,
+                    onThemeToggleClick = onToggleTheme,
+                    onSearchQueryChange = onSearchQueryChange,
+                    onClearSearch = onClearSearch,
+                    onCategorySelected = onSelectCategory
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -305,12 +305,15 @@ fun BayanApp(
         }
 
         // Floating glass pill navigation bar
-        FloatingNavBar(
-            activeTab = uiState.activeTab,
-            savedCount = uiState.savedArticles.size,
-            onTabSelected = onSelectTab,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            BayanBarTheme {
+                FloatingNavBar(
+                    activeTab = uiState.activeTab,
+                    savedCount = uiState.savedArticles.size,
+                    onTabSelected = onSelectTab
+                )
+            }
+        }
 
         // Floating Arabic toast pill above navigation bar
         AnimatedVisibility(

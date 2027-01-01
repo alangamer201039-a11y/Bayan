@@ -36,11 +36,11 @@ private val BayanDarkColorScheme = darkColorScheme(
     primary = AccentOnDark,
     onPrimary = Color.White,
     primaryContainer = AccentOnDark.copy(alpha = 0.22f),
-    onPrimaryContainer = AccentTextOnDark,
+    onPrimaryContainer = AccentLight,
     secondary = AccentOnDark,
     onSecondary = Color.White,
     secondaryContainer = AccentOnDark.copy(alpha = 0.22f),
-    onSecondaryContainer = AccentTextOnDark,
+    onSecondaryContainer = AccentLight,
     tertiary = AccentOnDark,
     background = DarkBackground,
     onBackground = DarkForeground,
@@ -108,5 +108,30 @@ fun BayanTheme(
             typography = BayanTypography,
             content = content
         )
+    }
+}
+
+/** The top and bottom bars stay dark grey in both themes, so their content uses light colours. */
+@Composable
+fun BayanBarTheme(content: @Composable () -> Unit) {
+    val colors = BayanExtendedColors(
+        glassSurface = BarBackground,
+        glassBorder = BarBorder,
+        mutedText = BarMuted,
+        accentBlue = AccentLight,
+        accentEmber = AccentLight,
+        pillBackground = BarPill,
+        isDark = true
+    )
+    val scheme = BayanDarkColorScheme.copy(
+        background = BarBackground,
+        onBackground = DarkForeground,
+        surface = BarBackground,
+        surfaceVariant = BarPill,
+        onSurfaceVariant = BarMuted,
+        outline = BarBorder
+    )
+    CompositionLocalProvider(LocalBayanColors provides colors) {
+        MaterialTheme(colorScheme = scheme, typography = BayanTypography, content = content)
     }
 }

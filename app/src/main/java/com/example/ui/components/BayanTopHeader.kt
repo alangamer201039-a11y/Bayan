@@ -1,10 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.colorResource
 import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -154,12 +154,13 @@ fun BayanTopHeader(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(colorResource(R.color.brand_green)),
+                                .background(Color(0xFFF7F7F8)),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.ic_stat_bayan),
                                 contentDescription = null,
+                                colorFilter = ColorFilter.tint(Color(0xFF24272C)),
                                 modifier = Modifier.size(26.dp)
                             )
                         }

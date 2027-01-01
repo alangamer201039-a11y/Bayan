@@ -124,6 +124,13 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val attemptedImageEnrichIds = mutableSetOf<String>()
 
+    // Declared before init so the refresh loops can read it
+    private val inForeground = MutableStateFlow(true)
+
+    fun setForeground(visible: Boolean) {
+        inForeground.value = visible
+    }
+
     private val transient = MutableStateFlow(TransientState(isLoading = false, isWeatherLoading = true, isSportsLoading = true))
 
     private fun localizedRes(language: AppLanguage = uiState.value.language): Resources =
@@ -340,14 +347,19 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
         }
-        // Fast periodic background refresh every 3 minutes when enabled
+        // Periodic refresh every 3 minutes, only while enabled and the app is on screen
         viewModelScope.launch {
-            repository.userPreferences
-                .map { it.autoRefreshEnabled }
+            var lastRefreshMs = System.currentTimeMillis()
+            combine(
+                repository.userPreferences.map { it.autoRefreshEnabled },
+                inForeground
+            ) { enabled, visible -> enabled && visible }
                 .distinctUntilChanged()
-                .collectLatest { enabled ->
-                    while (enabled && isActive) {
-                        delay(3L * 60_000L)
+                .collectLatest { active ->
+                    while (active && isActive) {
+                        // Refreshes at once on return if the interval already passed
+                        delay((lastRefreshMs + 3L * 60_000L - System.currentTimeMillis()).coerceAtLeast(0L))
+                        lastRefreshMs = System.currentTimeMillis()
                         refreshNews(manual = false, background = true)
                         refreshSports(manual = false)
                     }
@@ -355,8 +367,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Poll every 60s when Sports category is active & matches are live or recently kicked off to catch final whistle immediately
         viewModelScope.launch {
-            transient
-                .map { it.activeTab == BayanTab.HOME && it.selectedCategory == NewsCategory.SPORTS }
+            combine(transient, inForeground) { state, visible ->
+                visible && state.activeTab == BayanTab.HOME && state.selectedCategory == NewsCategory.SPORTS
+            }
                 .distinctUntilChanged()
                 .collectLatest { watchingSports ->
                     while (watchingSports && isActive) {

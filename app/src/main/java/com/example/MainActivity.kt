@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppLanguage
@@ -67,6 +68,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: BayanViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            // Pauses periodic refresh while the app is in the background
+            LifecycleStartEffect(viewModel) {
+                viewModel.setForeground(true)
+                onStopOrDispose { viewModel.setForeground(false) }
+            }
 
             LaunchedEffect(uiState.isDarkTheme) {
                 if (uiState.isDarkTheme) {

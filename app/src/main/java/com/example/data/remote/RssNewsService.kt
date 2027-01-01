@@ -99,9 +99,12 @@ class RssNewsService(
 
         withContext(Dispatchers.IO) {
             supervisorScope {
+                // OkHttp runs 5 requests per host. Wait for a slot *before* the timeout starts,
+                // so queued Google News queries are not dropped without ever being sent.
+                val googleNewsGate = Semaphore(5)
                 tasks.forEach { (cat, endpoint) ->
                     launch {
-                        val articles = withTimeoutOrNull(sourceTimeoutMs) {
+                        suspend fun fetch(): List<NewsArticle> = withTimeoutOrNull(sourceTimeoutMs) {
                             runCatching {
                                 fetchAndParseEndpointSuspend(
                                     endpoint = endpoint,
@@ -111,6 +114,12 @@ class RssNewsService(
                                 )
                             }.getOrNull()
                         }.orEmpty()
+
+                        val articles = if (endpoint.url.startsWith("https://news.google.com/")) {
+                            googleNewsGate.withPermit { fetch() }
+                        } else {
+                            fetch()
+                        }
                         resultsChannel.send(cat to articles)
                     }
                 }

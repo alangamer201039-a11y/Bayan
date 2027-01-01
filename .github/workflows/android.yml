@@ -10,7 +10,8 @@ on:
     types: [ published ]
   workflow_dispatch:
 
-permissions: write-all
+permissions:
+  contents: write
 
 jobs:
   build-debug-apk:

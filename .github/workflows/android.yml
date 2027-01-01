@@ -50,7 +50,7 @@ jobs:
           fi
 
       - name: Run tests
-        run: gradle testDebugUnitTest --tests com.example.NewsCategorizerTest --tests com.example.UrlPolicyTest --no-daemon
+        run: gradle testDebugUnitTest --no-daemon
 
       - name: Build APK
         run: gradle assembleSpeed --no-daemon

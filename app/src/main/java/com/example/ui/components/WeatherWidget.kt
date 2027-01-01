@@ -401,16 +401,16 @@ private fun weatherVisuals(
         WeatherVisual(Icons.Rounded.NightsStay, defaultBlue, defaultBlue)
     }
     1, 2, 3 -> WeatherVisual(Icons.Rounded.Cloud, defaultBlue, defaultBlue)
-    45, 48 -> WeatherVisual(Icons.Rounded.Grain, bayanColors.mutedText, bayanColors.mutedText)
+    45, 48 -> WeatherVisual(Icons.Rounded.Grain, defaultBlue, defaultBlue)
     51, 53, 55, 61, 63, 65, 80, 81, 82 -> WeatherVisual(
         Icons.Rounded.WaterDrop,
-        bayanColors.accentBlue,
-        bayanColors.accentBlue
+        defaultBlue,
+        defaultBlue
     )
     95, 96, 99 -> WeatherVisual(
         Icons.Rounded.Thunderstorm,
-        bayanColors.accentBlue,
-        bayanColors.accentBlue
+        defaultBlue,
+        defaultBlue
     )
     else -> WeatherVisual(Icons.Rounded.Thermostat, defaultBlue, defaultBlue)
 }

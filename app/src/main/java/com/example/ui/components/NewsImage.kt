@@ -26,6 +26,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import com.example.ui.theme.LocalBayanColors
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -45,7 +46,7 @@ object BayanImageLoader {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .enforceUrlPolicy()
             .addInterceptor { chain ->
                 val original = chain.request()
                 val originReferer = "${original.url.scheme}://${original.url.host}/"
@@ -105,8 +106,13 @@ fun BayanNewsImage(
     val context = LocalContext.current
     val imageLoader = remember(context) { BayanImageLoader.get(context) }
     val normalizedInitial = remember(imageUrl) { imageUrl.trim().replace(" ", "%20") }
-    var effectiveUrl by remember(normalizedInitial) { mutableStateOf(normalizedInitial) }
-    var triedFallbackScheme by remember(normalizedInitial) { mutableStateOf(false) }
+    val effectiveUrl = remember(normalizedInitial) {
+        if (normalizedInitial.startsWith("http://", ignoreCase = true)) {
+            "https://" + normalizedInitial.substring(7)
+        } else {
+            normalizedInitial
+        }
+    }
     var isLoading by remember(effectiveUrl) { mutableStateOf(true) }
 
     val request = remember(effectiveUrl, context) {
@@ -141,20 +147,8 @@ fun BayanNewsImage(
                 }
             },
             onError = {
-                val toggledUrl = when {
-                    !triedFallbackScheme && effectiveUrl.startsWith("http://", ignoreCase = true) ->
-                        "https://" + effectiveUrl.substring(7)
-                    !triedFallbackScheme && effectiveUrl.startsWith("https://", ignoreCase = true) ->
-                        "http://" + effectiveUrl.substring(8)
-                    else -> null
-                }
-                if (toggledUrl != null) {
-                    triedFallbackScheme = true
-                    effectiveUrl = toggledUrl
-                } else {
-                    isLoading = false
-                    onLoadFailed()
-                }
+                isLoading = false
+                onLoadFailed()
             },
             modifier = Modifier
                 .fillMaxSize()

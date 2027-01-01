@@ -25,13 +25,13 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.IOException
 import java.io.StringReader
@@ -56,7 +56,7 @@ class RssNewsService(
         .readTimeout(4, TimeUnit.SECONDS)
         .callTimeout(4, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .enforceUrlPolicy()
         .build(),
     private val translationFilter: NewsTranslationFilter = NewsTranslationFilter(),
     private val articleContentFetcher: ArticleContentFetcher = ArticleContentFetcher(
@@ -65,7 +65,6 @@ class RssNewsService(
             .readTimeout(12, TimeUnit.SECONDS)
             .callTimeout(18, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
             .build()
     )
 ) {
@@ -427,6 +426,7 @@ class RssNewsService(
         language: AppLanguage,
         disabledSourceIds: Set<String>
     ): List<NewsArticle> {
+        if (UrlPolicy.parse(endpoint.url) == null) return emptyList()
         val directResult = executeSuspendGet(
             url = endpoint.url,
             acceptHeader = "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
@@ -443,19 +443,6 @@ class RssNewsService(
             }
         }
 
-        // Fast CORS/JSON fallback within remaining per-source timeout budget
-        val fallbackUrls = buildCorsFallbackUrls(endpoint.url)
-        for (relayUrl in fallbackUrls) {
-            val relayOutcome = executeSuspendGet(
-                url = relayUrl,
-                acceptHeader = "application/json, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
-            )
-            val body = (relayOutcome as? FetchAttempt.Success)?.body ?: continue
-            val parsed = parseRelayPayload(relayUrl, body, category, endpoint.forcedSource, language)
-            if (!parsed.isNullOrEmpty()) {
-                return filterEndpointResults(parsed, endpoint.filterIraqOnly, disabledSourceIds)
-            }
-        }
         return emptyList()
     }
 
@@ -464,7 +451,8 @@ class RssNewsService(
         category: NewsCategory,
         language: AppLanguage
     ): List<NewsArticle> {
-        // Tier 1: Direct fetch with realistic headers + 1 retry on transient server/network glitches
+        if (UrlPolicy.parse(endpoint.url) == null) return emptyList()
+        // Direct fetch with realistic headers + 1 retry on transient server/network glitches
         val directResult = executeDirectWithRetry(endpoint.url)
         if (directResult != null) {
             val cleanXml = sanitizeXmlPayload(directResult)
@@ -478,44 +466,7 @@ class RssNewsService(
             }
         }
 
-        // Tier 2: Public CORS-safe relay & JSON-bridge fallbacks when origin blocks direct access (403/CORS/WAF/TLS)
-        val fallbackUrls = buildCorsFallbackUrls(endpoint.url)
-        for (relayUrl in fallbackUrls) {
-            val body = executeSingleTextGet(
-                url = relayUrl,
-                acceptHeader = "application/json, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
-            ) ?: continue
-
-            val parsed = parseRelayPayload(relayUrl, body, category, endpoint.forcedSource, language)
-            if (!parsed.isNullOrEmpty()) {
-                return filterEndpointResults(parsed, endpoint.filterIraqOnly)
-            }
-        }
-
         return emptyList()
-    }
-
-    private fun parseRelayPayload(
-        relayUrl: String,
-        body: String,
-        category: NewsCategory,
-        forcedSource: TrustedSource?,
-        language: AppLanguage
-    ): List<NewsArticle>? {
-        return if (relayUrl.contains("api.rss2json.com", ignoreCase = true)) {
-            runCatching {
-                parseRss2Json(body, category, forcedSource, language)
-            }.getOrNull()
-        } else {
-            val cleanXml = sanitizeXmlPayload(body)
-            if (cleanXml.isNotEmpty()) {
-                runCatching {
-                    parseRssXml(cleanXml, category, forcedSource, language)
-                }.getOrNull()
-            } else {
-                null
-            }
-        }
     }
 
     private fun filterEndpointResults(
@@ -624,26 +575,6 @@ class RssNewsService(
         return null
     }
 
-    private fun executeSingleTextGet(url: String, acceptHeader: String): String? {
-        val request = Request.Builder()
-            .url(url)
-            .header(
-                "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-            )
-            .header("Accept", acceptHeader)
-            .header("Accept-Language", "ar-IQ,ar;q=0.95,ckb;q=0.9,en;q=0.7")
-            .build()
-
-        return runCatching {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val bytes = response.body?.bytes() ?: return@use null
-                decodeXmlBytes(bytes, response.header("Content-Type"))
-            }
-        }.getOrNull()
-    }
-
     private sealed interface FetchAttempt {
         data class Success(val body: String) : FetchAttempt
         data object Retryable : FetchAttempt
@@ -651,14 +582,6 @@ class RssNewsService(
         data object Empty : FetchAttempt
     }
 
-    internal fun buildCorsFallbackUrls(feedUrl: String): List<String> {
-        val encoded = URLEncoder.encode(feedUrl, "UTF-8")
-        return listOf(
-            "https://api.allorigins.win/raw?url=$encoded",
-            "https://api.rss2json.com/v1/api.json?rss_url=$encoded",
-            "https://corsproxy.io/?$encoded"
-        )
-    }
 
     internal fun sanitizeXmlPayload(raw: String): String {
         if (raw.isBlank()) return ""
@@ -707,56 +630,6 @@ class RssNewsService(
     private fun extractCharsetName(contentType: String?): String? {
         if (contentType.isNullOrBlank()) return null
         return contentTypeCharsetRegex.find(contentType)?.groupValues?.getOrNull(1)?.trim()
-    }
-
-    internal fun parseRss2Json(
-        jsonStr: String,
-        category: NewsCategory,
-        forcedSource: TrustedSource? = null,
-        language: AppLanguage = AppLanguage.ARABIC
-    ): List<NewsArticle> {
-        val root = JSONObject(jsonStr)
-        val status = root.optString("status", "").lowercase(Locale.ROOT)
-        if (status.isNotBlank() && status != "ok") return emptyList()
-
-        val feedObj = root.optJSONObject("feed")
-        val feedTitle = feedObj?.optString("title", "").orEmpty()
-        val feedUrl = feedObj?.optString("link", "").orEmpty()
-            .ifBlank { feedObj?.optString("url", "").orEmpty() }
-        val items = root.optJSONArray("items") ?: return emptyList()
-
-        val nowMs = System.currentTimeMillis()
-        val results = mutableListOf<NewsArticle>()
-        for (i in 0 until items.length().coerceAtMost(15)) {
-            val item = items.optJSONObject(i) ?: continue
-            val enclosureObj = item.optJSONObject("enclosure")
-            val enclosureUrl = enclosureObj?.optString("link", "").orEmpty()
-                .ifBlank { enclosureObj?.optString("url", "").orEmpty() }
-            val thumbnail = item.optString("thumbnail", "")
-            val description = item.optString("description", "")
-            val content = item.optString("content", "")
-
-            val article = buildArticle(
-                rawTitle = item.optString("title", ""),
-                rawLink = item.optString("link", "").ifBlank { item.optString("guid", "") },
-                rawPubDate = item.optString("pubDate", ""),
-                rawDescription = description,
-                rawSummary = "",
-                rawContent = content,
-                rawContentEncoded = "",
-                rawSource = item.optString("author", "").ifBlank { feedTitle },
-                rawSourceUrl = feedUrl,
-                rawImageCandidates = listOf(thumbnail, enclosureUrl),
-                category = category,
-                forcedSource = forcedSource,
-                language = language,
-                nowMs = nowMs
-            )
-            if (article != null) {
-                results.add(article)
-            }
-        }
-        return results
     }
 
     internal fun parseRssXml(
@@ -1061,9 +934,10 @@ class RssNewsService(
                 )
             }
 
-        val publishedMs = parseRssDate(rawPubDate) ?: (nowMs - 45L * 60_000L)
+        // 0 means "date unknown": sorts last, never fake-breaking.
+        val publishedMs = parseRssDate(rawPubDate) ?: 0L
         val ageMinutes = ((nowMs - publishedMs) / 60_000L).coerceAtLeast(1L)
-        val isBreaking = category == NewsCategory.BREAKING && ageMinutes < 180L
+        val isBreaking = publishedMs > 0L && category == NewsCategory.BREAKING && ageMinutes < 180L
         val idKey = rawLink.ifBlank { cleanTitle }
         val id = "n" + idKey.hashCode().toUInt().toString(36)
 
@@ -1324,7 +1198,10 @@ class RssNewsService(
             "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
             "yyyy-MM-dd'T'HH:mm:ssZ",
             "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
-            "yyyy-MM-dd HH:mm:ss"
+            "yyyy-MM-dd HH:mm:ss",
+            "EEE, dd MMM yyyy HH:mm Z",
+            "yyyy-MM-dd'T'HH:mmZ",
+            "yyyy-MM-dd"
         )
         for (pattern in patterns) {
             try {

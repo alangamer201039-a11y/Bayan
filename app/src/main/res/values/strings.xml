@@ -15,6 +15,7 @@
     <string name="action_saved">محفوظ في قائمتك</string>
     <string name="action_share">مشاركة</string>
     <string name="action_open_source">المصدر الأصلي</string>
+    <string name="error_open_link">تعذر فتح الرابط</string>
     <string name="action_retry">إعادة المحاولة</string>
     <string name="search_placeholder">ابحث في أخبار العراق، المحافظات، الاقتصاد...</string>
     <string name="breaking_badge">عاجل</string>

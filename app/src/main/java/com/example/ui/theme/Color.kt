@@ -2,27 +2,24 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Dark theme tokens (Midnight Obsidian + Tigris Cobalt + Saffron Ember)
-val DarkBackground = Color(0xFF0A0F1C)
-val DarkSurface = Color(0xFF111827)
-val DarkSurfaceVariant = Color(0xFF161F33)
-val DarkBorder = Color(0xFF1E293B)
-val DarkForeground = Color(0xFFF1F5F9)
-val DarkMuted = Color(0xFF94A3B8)
+val DarkBackground = Color(0xFF121212)
+val DarkSurface = Color(0xFF1C1C1E)
+val DarkSurfaceVariant = Color(0xFF262628)
+val DarkBorder = Color(0xFF333336)
+val DarkForeground = Color(0xFFF2F2F2)
+val DarkMuted = Color(0xFFA8A8AD)
 
-// Light theme tokens (Alabaster Mist + Cobalt + Ember)
-val LightBackground = Color(0xFFF4F6FB)
+val LightBackground = Color(0xFFF6F6F6)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEDF2FA)
-val LightBorder = Color(0xFFE2E8F0)
-val LightForeground = Color(0xFF0F172A)
-val LightMuted = Color(0xFF64748B)
+val LightSurfaceVariant = Color(0xFFEEEEEE)
+val LightBorder = Color(0xFFE0E0E0)
+val LightForeground = Color(0xFF171717)
+val LightMuted = Color(0xFF5F5F64)
 
-// Shared signature accents
-val CobaltBlue = Color(0xFF2563EB)
-val CobaltBlueBright = Color(0xFF3B82F6)
-val CobaltBlueSoft = Color(0xFF60A5FA)
-val SaffronEmber = Color(0xFFF97316)
-val SaffronEmberSoft = Color(0xFFFB923C)
-val EmeraldLive = Color(0xFF10B981)
-val ErrorRed = Color(0xFFEF4444)
+// The one accent colour; the dark variant keeps white text readable on it.
+val Accent = Color(0xFF0F6B57)
+val AccentOnDark = Color(0xFF2A846D)
+val AccentTextOnDark = Color(0xFF6CC4AC)
+
+// Only for breaking news, live matches and errors.
+val AlertRed = Color(0xFFC0392B)

@@ -22,6 +22,7 @@ import com.example.model.IraqSportsLocalizer
 import com.example.model.IraqiProvinces
 import com.example.model.MatchStatus
 import com.example.model.NewsArticle
+import com.example.model.NewsCategorizer
 import com.example.model.NewsCategory
 import com.example.model.NotificationScope
 import com.example.model.ProvinceWeather
@@ -30,6 +31,7 @@ import com.example.model.SourceTrustLevel
 import com.example.model.SportsFilter
 import com.example.model.SportsMatch
 import com.example.model.TrustedSources
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
@@ -51,6 +54,7 @@ data class BayanUiState(
     val searchQuery: String = "",
     val isDarkTheme: Boolean = true,
     val selectedProvince: String = "صلاح الدين",
+    val readArticleIds: Set<String> = emptySet(),
     val fontSize: ReadingFontSize = ReadingFontSize.MEDIUM,
     val verifiedSourcesOnly: Boolean = true,
     val autoRefreshEnabled: Boolean = true,
@@ -124,6 +128,13 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val attemptedImageEnrichIds = mutableSetOf<String>()
 
+    // Declared before init so the refresh loops can read it
+    private val inForeground = MutableStateFlow(true)
+
+    fun setForeground(visible: Boolean) {
+        inForeground.value = visible
+    }
+
     private val transient = MutableStateFlow(TransientState(isLoading = false, isWeatherLoading = true, isSportsLoading = true))
 
     private fun localizedRes(language: AppLanguage = uiState.value.language): Resources =
@@ -174,41 +185,15 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             BayanTab.HOME -> {
                 when (tr.selectedCategory) {
                     NewsCategory.ALL -> deduplicatedPool
-                    NewsCategory.HOLIDAYS -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.HOLIDAYS.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                txt.contains("عطلة") || txt.contains("تعطيل") || txt.contains("العطل") ||
-                                    txt.contains("التربية") || txt.contains("إجازة رسمية") ||
-                                    txt.contains("پشوو") || txt.contains("ڕاگرتنی دەوام") ||
-                                    txt.contains("وەزارەتی پەروەردە")
-                            }
+                    NewsCategory.MY_PROVINCE -> {
+                        val province = IraqiProvinces.findByName(prefs.selectedProvince)
+                        deduplicatedPool.filter {
+                            NewsCategorizer.mentionsProvince(it.title, province.nameAr, province.nameCkb)
+                        }
                     }
-                    NewsCategory.DECISIONS_PROD -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.DECISIONS_PROD.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                txt.contains("مجلس الوزراء") || txt.contains("مجلس وزراء") ||
-                                    txt.contains("دائرة الإعلام والمعلومات") || txt.contains("قرار") ||
-                                    txt.contains("إنتاج") || txt.contains("انتاج") ||
-                                    txt.contains("مشروع") || txt.contains("صناعة") ||
-                                    txt.contains("زراعة") || txt.contains("كهرباء") ||
-                                    txt.contains("ئەنجومەنی وەزیران") || txt.contains("حکومەتی هەرێم") ||
-                                    txt.contains("فەرمانگەی میدیا و زانیاری") || txt.contains("بڕیار") ||
-                                    txt.contains("پڕۆژە") || txt.contains("بەرهەم")
-                            }
+                    else -> deduplicatedPool.filter {
+                        tr.selectedCategory in NewsCategorizer.sectionsOf(it.title, it.summary)
                     }
-                    NewsCategory.GOVERNORATES -> deduplicatedPool.filter { article ->
-                        article.categoryId == NewsCategory.GOVERNORATES.id ||
-                            "${article.title} ${article.summary}".let { txt ->
-                                IraqiProvinces.all.any { prov ->
-                                    val primaryAr = prov.nameAr.substringBefore(" (")
-                                    val primaryCkb = prov.nameCkb.substringBefore(" (")
-                                    txt.contains(primaryAr) || txt.contains(primaryCkb) ||
-                                        (prov.nameAr.contains("نينوى") && (txt.contains("نينوى") || txt.contains("نەینەوا"))) ||
-                                        (prov.nameAr.contains("الديوانية") && (txt.contains("الديوانية") || txt.contains("دیوانیە")))
-                                }
-                            }
-                    }
-                    else -> deduplicatedPool.filter { it.categoryId == tr.selectedCategory.id }
                 }
             }
             BayanTab.SETTINGS -> emptyList()
@@ -225,7 +210,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val rawSportsNews = deduplicatedPool.filter { it.categoryId == NewsCategory.SPORTS.id }
+        val rawSportsNews = deduplicatedPool.filter {
+            NewsCategory.SPORTS in NewsCategorizer.sectionsOf(it.title, it.summary)
+        }
         val sportsNews = if (query.isEmpty()) {
             rawSportsNews
         } else {
@@ -273,6 +260,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             searchQuery = tr.searchQuery,
             isDarkTheme = prefs.isDarkTheme,
             selectedProvince = prefs.selectedProvince,
+            readArticleIds = prefs.readArticleIds,
             fontSize = prefs.fontSize,
             verifiedSourcesOnly = prefs.verifiedSourcesOnly,
             autoRefreshEnabled = prefs.autoRefreshEnabled,
@@ -301,7 +289,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             isFullArticleLoading = tr.isFullArticleLoading && opened != null,
             toastMessage = tr.toastMessage
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = BayanUiState(isLoading = false, isWeatherLoading = true, isSportsLoading = true)
@@ -334,20 +322,29 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
                 .map { it.selectedProvince }
                 .distinctUntilChanged()
                 .collect { provinceName ->
+                    // Also covers a province changed by GPS detection.
+                    if (transient.value.selectedCategory == NewsCategory.MY_PROVINCE) {
+                        refreshNews(manual = false, background = true)
+                    }
                     val currentWeather = transient.value.weather
                     if (currentWeather == null || !currentWeather.isFromGpsLocation || currentWeather.provinceName != provinceName) {
                         loadWeatherForProvince(provinceName)
                     }
                 }
         }
-        // Fast periodic background refresh every 3 minutes when enabled
+        // Periodic refresh every 3 minutes, only while enabled and the app is on screen
         viewModelScope.launch {
-            repository.userPreferences
-                .map { it.autoRefreshEnabled }
+            var lastRefreshMs = System.currentTimeMillis()
+            combine(
+                repository.userPreferences.map { it.autoRefreshEnabled },
+                inForeground
+            ) { enabled, visible -> enabled && visible }
                 .distinctUntilChanged()
-                .collectLatest { enabled ->
-                    while (enabled && isActive) {
-                        delay(3L * 60_000L)
+                .collectLatest { active ->
+                    while (active && isActive) {
+                        // Refreshes at once on return if the interval already passed
+                        delay((lastRefreshMs + 3L * 60_000L - System.currentTimeMillis()).coerceAtLeast(0L))
+                        lastRefreshMs = System.currentTimeMillis()
                         refreshNews(manual = false, background = true)
                         refreshSports(manual = false)
                     }
@@ -355,8 +352,9 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Poll every 60s when Sports category is active & matches are live or recently kicked off to catch final whistle immediately
         viewModelScope.launch {
-            transient
-                .map { it.activeTab == BayanTab.HOME && it.selectedCategory == NewsCategory.SPORTS }
+            combine(transient, inForeground) { state, visible ->
+                visible && state.activeTab == BayanTab.HOME && state.selectedCategory == NewsCategory.SPORTS
+            }
                 .distinctUntilChanged()
                 .collectLatest { watchingSports ->
                     while (watchingSports && isActive) {
@@ -805,6 +803,7 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
             openedArticleId = article.id,
             isFullArticleLoading = needsFullText
         )
+        viewModelScope.launch { repository.markArticleRead(article.id) }
         if (needsEnrichment) {
             val targetLanguage = uiState.value.language
             viewModelScope.launch {

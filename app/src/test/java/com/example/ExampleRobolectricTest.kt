@@ -486,7 +486,7 @@ class ExampleRobolectricTest {
       title = "بغداد تطلق المرحلة الجديدة من طريق التنمية",
       summary = "تفاصيل المشروع الوطني الاستراتيجي في العراق.",
       link = "https://www.ina.iq/1",
-      imageUrl = "android.resource://${context.packageName}/${R.drawable.img_iraq_editorial_banner}"
+      imageUrl = "android.resource://${context.packageName}/${R.drawable.ic_iraq_flag}"
     )
     val withoutImage = NewsArticle(
       id = "no_img",
@@ -634,7 +634,6 @@ class ExampleRobolectricTest {
 
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("brand_logo").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("header_iraq_flag", useUnmergedTree = true).assertIsDisplayed()
   }
 
   @Test
@@ -1242,7 +1241,7 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `RssNewsService strips BOM preamble, parses rss2json, and falls back to CORS relay on HTTP 403`() {
+  fun `RssNewsService strips BOM preamble, and never contacts a relay on HTTP 403`() {
     val sampleXml = """
       <?xml version="1.0" encoding="UTF-8"?>
       <rss version="2.0">
@@ -1266,85 +1265,32 @@ class ExampleRobolectricTest {
     // 2. HTML Cloudflare challenge rejected cleanly
     assertEquals("", service.sanitizeXmlPayload("<!DOCTYPE html><html><title>Just a moment...</title></html>"))
 
-    // 3. Direct 403 triggers automatic fallback to api.rss2json.com relay
-    val rss2JsonPayload = """
-      {
-        "status": "ok",
-        "feed": {
-          "title": "وكالة الأنباء العراقية",
-          "link": "https://www.ina.iq"
-        },
-        "items": [
-          {
-            "title": "البصرة تفتتح رصيفاً تجارياً جديداً في ميناء الفاو",
-            "link": "https://www.ina.iq/news/902",
-            "pubDate": "2026-11-13 14:30:00",
-            "description": "مشروع وطني يعزز التجارة العراقية في البصرة وبغداد.",
-            "content": "<p>افتتحت وزارة النقل في البصرة المرحلة الجديدة من ميناء الفاو الكبير بحضور رسمي.</p>",
-            "thumbnail": "https://www.ina.iq/media/faw.jpg"
-          }
-        ]
-      }
-    """.trimIndent()
-
+    // 3. A blocked feed yields nothing and no third-party host is contacted
+    val requestedHosts = mutableListOf<String>()
     val mockClient = okhttp3.OkHttpClient.Builder()
       .addInterceptor { chain ->
-        val reqUrl = chain.request().url.toString()
-        when {
-          reqUrl.startsWith("https://www.ina.iq/rss") -> {
-            okhttp3.Response.Builder()
-              .request(chain.request())
-              .protocol(okhttp3.Protocol.HTTP_1_1)
-              .code(403)
-              .message("Forbidden")
-              .body(okhttp3.ResponseBody.Companion.run { "Blocked".toResponseBody(null) })
-              .build()
-          }
-          reqUrl.contains("api.allorigins.win") -> {
-            okhttp3.Response.Builder()
-              .request(chain.request())
-              .protocol(okhttp3.Protocol.HTTP_1_1)
-              .code(502)
-              .message("Bad Gateway")
-              .body(okhttp3.ResponseBody.Companion.run { "".toResponseBody(null) })
-              .build()
-          }
-          reqUrl.contains("api.rss2json.com") -> {
-            okhttp3.Response.Builder()
-              .request(chain.request())
-              .protocol(okhttp3.Protocol.HTTP_1_1)
-              .code(200)
-              .message("OK")
-              .body(okhttp3.ResponseBody.Companion.run { rss2JsonPayload.toResponseBody(null) })
-              .build()
-          }
-          else -> {
-            okhttp3.Response.Builder()
-              .request(chain.request())
-              .protocol(okhttp3.Protocol.HTTP_1_1)
-              .code(404)
-              .message("Not Found")
-              .body(okhttp3.ResponseBody.Companion.run { "".toResponseBody(null) })
-              .build()
-          }
-        }
+        requestedHosts.add(chain.request().url.host)
+        okhttp3.Response.Builder()
+          .request(chain.request())
+          .protocol(okhttp3.Protocol.HTTP_1_1)
+          .code(403)
+          .message("Forbidden")
+          .body(okhttp3.ResponseBody.Companion.run { "Blocked".toResponseBody(null) })
+          .build()
       }
       .build()
 
-    val fallbackService = RssNewsService(client = mockClient)
-    val inaSource = TrustedSources.all.first { it.id == "ina" }
-    val results = fallbackService.fetchAndParseEndpoint(
+    val blockedService = RssNewsService(client = mockClient)
+    val results = blockedService.fetchAndParseEndpoint(
       endpoint = com.example.model.FeedEndpoint(
         url = "https://www.ina.iq/rss",
-        forcedSource = inaSource
+        forcedSource = TrustedSources.all.first { it.id == "ina" }
       ),
       category = NewsCategory.ECONOMY,
       language = AppLanguage.ARABIC
     )
-    assertEquals(1, results.size)
-    assertEquals("البصرة تفتتح رصيفاً تجارياً جديداً في ميناء الفاو", results.first().title)
-    assertEquals("https://www.ina.iq/media/faw.jpg", results.first().imageUrl)
-    assertEquals(SourceTrustLevel.OFFICIAL, results.first().trustLevel)
+    assertTrue(results.isEmpty())
+    assertEquals(listOf("www.ina.iq"), requestedHosts)
   }
 
   @Test
@@ -1549,7 +1495,7 @@ class ExampleRobolectricTest {
       summary = "تتضمن المرحلة الأولى تطوير صالات المسافرين والمدارج.",
       fullContent = "تفاصيل الخبر الكاملة هنا.",
       link = "https://ina.iq/basra",
-      imageUrl = "android.resource://${context.packageName}/${R.drawable.img_iraq_editorial_banner}"
+      imageUrl = "android.resource://${context.packageName}/${R.drawable.ic_iraq_flag}"
     )
 
     composeTestRule.setContent {

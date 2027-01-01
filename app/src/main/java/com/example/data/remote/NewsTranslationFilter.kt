@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import com.example.model.AppLanguage
 import com.example.model.NewsArticle
 import com.example.model.TrustedSources
@@ -26,6 +27,7 @@ data class OfficialTermPair(
 
 class NewsTranslationFilter(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .enforceUrlPolicy()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .build(),

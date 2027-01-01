@@ -18,6 +18,7 @@ import com.example.model.AppLanguage
 import com.example.model.IraqiProvince
 import com.example.model.NewsArticle
 import com.example.model.NewsCategory
+import com.example.model.OfficialFeeds
 import com.example.model.ProvinceWeather
 import com.example.model.ReadingFontSize
 import com.example.model.SportsMatch
@@ -115,8 +116,18 @@ class BayanRepository(
                     NewsCategory.GOVERNORATES,
                     NewsCategory.ECONOMY
                 )
+            } else if (category == NewsCategory.MY_PROVINCE) {
+                listOf(NewsCategory.GOVERNORATES, NewsCategory.BREAKING)
             } else {
                 listOf(category)
+            }
+            val provinceEndpoints = if (category == NewsCategory.MY_PROVINCE) {
+                listOf(
+                    NewsCategory.GOVERNORATES to
+                        OfficialFeeds.provinceFeed(prefs.selectedProvince, prefs.language)
+                )
+            } else {
+                emptyList()
             }
 
             val savedIds = articleDao.getSavedArticleIds().toSet()
@@ -128,7 +139,8 @@ class BayanRepository(
                 categories = targetCategories,
                 verifiedSourcesOnly = prefs.verifiedSourcesOnly,
                 language = prefs.language,
-                disabledSourceIds = prefs.disabledSourceIds
+                disabledSourceIds = prefs.disabledSourceIds,
+                extraEndpoints = provinceEndpoints
             ).collect { batch ->
                 if (batch.articles.isNotEmpty()) {
                     val deduped = RssNewsService.deduplicateArticles(batch.articles)
@@ -388,6 +400,10 @@ class BayanRepository(
         } catch (_: Exception) {
             null
         }
+    }
+
+    suspend fun markArticleRead(id: String) {
+        prefsRepo.markArticleRead(id)
     }
 
     suspend fun setSelectedProvince(provinceName: String) {

@@ -8,7 +8,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ArticleDao {
-    @Query("SELECT * FROM articles ORDER BY publishedEpochMs DESC")
+    // Newest 500 plus every saved article, so the list cannot grow without bound.
+    @Query(
+        "SELECT * FROM articles WHERE isSaved = 1 OR id IN " +
+            "(SELECT id FROM articles ORDER BY publishedEpochMs DESC LIMIT 500) " +
+            "ORDER BY publishedEpochMs DESC"
+    )
     fun observeAllArticles(): Flow<List<ArticleEntity>>
 
     @Query("SELECT * FROM articles WHERE isSaved = 1 ORDER BY savedAtMs DESC")

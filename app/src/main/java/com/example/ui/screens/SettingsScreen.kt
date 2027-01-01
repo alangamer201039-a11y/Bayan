@@ -64,7 +64,6 @@ import com.example.model.TrustedSources
 import com.example.ui.bayanString
 import com.example.ui.components.SourceTrustBadge
 import com.example.ui.components.WeatherWidget
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
 @Composable
@@ -330,7 +329,7 @@ fun SettingsScreen(
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, EmeraldLive.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -350,7 +349,7 @@ fun SettingsScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.VerifiedUser,
                                     contentDescription = null,
-                                    tint = EmeraldLive,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Text(
@@ -364,8 +363,8 @@ fun SettingsScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = EmeraldLive.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, EmeraldLive.copy(alpha = 0.35f))
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                             ) {
                                 Text(
                                     text = bayanString(
@@ -374,7 +373,7 @@ fun SettingsScreen(
                                         displayedSources.size
                                     ),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = EmeraldLive,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                         .testTag("sources_enabled_count_badge")
@@ -447,7 +446,7 @@ fun SettingsScreen(
                                     Text(
                                         text = bayanString(R.string.action_enable_all_sources),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = EmeraldLive,
+                                        color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -479,7 +478,7 @@ fun SettingsScreen(
                                                 border = BorderStroke(
                                                     1.dp,
                                                     if (isEnabled) {
-                                                        EmeraldLive.copy(alpha = 0.30f)
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
                                                     } else {
                                                         bayanColors.glassBorder
                                                     }

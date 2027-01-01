@@ -15,6 +15,7 @@
     <string name="action_saved">پاشەکەوت کراوە</string>
     <string name="action_share">هاوبەشکردن</string>
     <string name="action_open_source">سەرچاوەی فەرمی</string>
+    <string name="error_open_link">نەتوانرا بەستەرەکە بکرێتەوە</string>
     <string name="action_retry">هەوڵدانەوە</string>
     <string name="search_placeholder">لە هەواڵەکانی عێراق، پارێزگاکان، ئابووری بگەڕێ...</string>
     <string name="breaking_badge">بەپەلە</string>
@@ -68,8 +69,6 @@
     <string name="banner_governorates_subtitle">ڕووماڵی گشتگیری هەر ١٩ پارێزگاکەی عێراق و هەرێمی کوردستان لە سەرچاوە فەرمی و باوەڕپێکراوەکانەوە</string>
     <string name="error_load_title">نەتوانرا پەیوەندی بە سەرچاوەکانی هەواڵ بکرێت</string>
     <string name="error_load_subtitle">دڵنیا ببە لە پەیوەندی ئینتەرنێتەکەت و دووبارە هەوڵ بدەرەوە.</string>
-    <string name="cd_editorial_banner">وێنەی پانۆرامای بەغدا و ڕووباری دیجلە</string>
-    <string name="cd_empty_saved">وێنەی پاشەکەوتکراوە بەتاڵەکان</string>
     <string name="cd_bookmark">پاشەکەوتکردنی هەواڵ</string>
     <string name="cd_province_pin">گۆڕینی پارێزگا</string>
     <string name="cd_verified_source">سەرچاوەی باوەڕپێکراو</string>

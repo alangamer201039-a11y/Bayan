@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -39,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -48,12 +48,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.NewsArticle
-import com.example.model.NewsCategory
+import com.example.model.NewsCategorizer
 import com.example.model.SourceTrustLevel
 import com.example.ui.LocalAppLanguage
 import com.example.ui.bayanString
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
+
+/** Ids of articles the reader has already opened; their cards are dimmed. */
+val LocalReadArticleIds = compositionLocalOf<Set<String>> { emptySet() }
+
+private const val READ_ALPHA = 0.55f
 
 @Composable
 fun FeaturedHeroCard(
@@ -64,13 +68,14 @@ fun FeaturedHeroCard(
 ) {
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
-    val categoryLabel = NewsCategory.fromId(article.categoryId).label(language)
+    val categoryLabel = NewsCategorizer.label(article.title, article.summary, language)
     val sanitizedImageUrl = remember(article.imageUrl) {
         com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl(
             url = article.imageUrl,
             allowLocalResource = true
         )
     }
+    val isRead = article.id in LocalReadArticleIds.current
     var imageLoadFailed by remember(sanitizedImageUrl) { mutableStateOf(false) }
     val showImage = sanitizedImageUrl != null && !imageLoadFailed
 
@@ -79,22 +84,17 @@ fun FeaturedHeroCard(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.35f)),
-        shadowElevation = 6.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (isRead) READ_ALPHA else 1f)
             .testTag("featured_article_card_${article.id}")
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF0F1B33),
-                            Color(0xFF132445),
-                            Color(0xFF0B1324)
-                        )
-                    )
+                    Color(0xFF232325)
                 )
         ) {
             if (showImage) {
@@ -111,13 +111,7 @@ fun FeaturedHeroCard(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFF0B1324).copy(alpha = 0.16f),
-                                    Color(0xFF0B1324).copy(alpha = 0.56f),
-                                    Color(0xFF0B1324).copy(alpha = 0.88f)
-                                )
-                            )
+                            Color.Black.copy(alpha = 0.62f)
                         )
                 )
             }
@@ -144,13 +138,13 @@ fun FeaturedHeroCard(
                         }
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFF2563EB).copy(alpha = 0.30f),
-                            border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.45f))
+                            color = Color.White.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                         ) {
                             Text(
                                 text = categoryLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF93C5FD),
+                                color = Color.White,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -183,7 +177,7 @@ fun FeaturedHeroCard(
                         Text(
                             text = article.summary,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFCBD5E1),
+                            color = Color(0xFFD4D4D4),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -203,7 +197,7 @@ fun FeaturedHeroCard(
                         Text(
                             text = "•",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF94A3B8)
+                            color = Color(0xFFB0B0B0)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -212,13 +206,13 @@ fun FeaturedHeroCard(
                             Icon(
                                 imageVector = Icons.Rounded.AccessTime,
                                 contentDescription = null,
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFB0B0B0),
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = article.relativeTime(language),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFCBD5E1)
+                                color = Color(0xFFD4D4D4)
                             )
                         }
                     }
@@ -237,13 +231,14 @@ fun NewsArticleCard(
 ) {
     val bayanColors = LocalBayanColors.current
     val language = LocalAppLanguage.current
-    val categoryLabel = NewsCategory.fromId(article.categoryId).label(language)
+    val categoryLabel = NewsCategorizer.label(article.title, article.summary, language)
     val sanitizedImageUrl = remember(article.imageUrl) {
         com.example.data.remote.ArticleContentFetcher.sanitizeArticleImageUrl(
             url = article.imageUrl,
             allowLocalResource = true
         )
     }
+    val isRead = article.id in LocalReadArticleIds.current
     var imageLoadFailed by remember(sanitizedImageUrl) { mutableStateOf(false) }
     val showImage = sanitizedImageUrl != null && !imageLoadFailed
 
@@ -253,11 +248,12 @@ fun NewsArticleCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (article.isBreaking) bayanColors.accentEmber.copy(alpha = 0.4f) else bayanColors.glassBorder
+            color = if (article.isBreaking) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else bayanColors.glassBorder
         ),
         tonalElevation = 1.dp,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (isRead) READ_ALPHA else 1f)
             .testTag("article_card_${article.id}")
     ) {
         Column(
@@ -407,7 +403,7 @@ fun SourceTrustBadge(
 ) {
     val bayanColors = LocalBayanColors.current
     val isOfficial = trustLevel == SourceTrustLevel.OFFICIAL
-    val badgeColor = if (isOfficial) EmeraldLive else bayanColors.accentBlue
+    val badgeColor = if (isOfficial) MaterialTheme.colorScheme.primary else bayanColors.accentBlue
     val label = when (trustLevel) {
         SourceTrustLevel.OFFICIAL -> bayanString(R.string.trust_official_badge)
         SourceTrustLevel.VERIFIED -> bayanString(R.string.trust_verified_badge)
@@ -428,13 +424,13 @@ fun SourceTrustBadge(
             Icon(
                 imageVector = Icons.Rounded.Verified,
                 contentDescription = bayanString(R.string.cd_verified_source),
-                tint = if (onDarkSurface && !isOfficial) Color(0xFF93C5FD) else badgeColor,
+                tint = if (onDarkSurface && !isOfficial) Color.White else badgeColor,
                 modifier = Modifier.size(12.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (onDarkSurface && !isOfficial) Color(0xFF93C5FD) else badgeColor,
+                color = if (onDarkSurface && !isOfficial) Color.White else badgeColor,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -457,8 +453,8 @@ fun BreakingPulseBadge(modifier: Modifier = Modifier) {
 
     Surface(
         shape = CircleShape,
-        color = bayanColors.accentEmber.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, bayanColors.accentEmber.copy(alpha = 0.6f)),
+        color = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
         modifier = modifier
     ) {
         Row(
@@ -471,12 +467,12 @@ fun BreakingPulseBadge(modifier: Modifier = Modifier) {
                     .size(7.dp)
                     .alpha(pulseAlpha)
                     .clip(CircleShape)
-                    .background(bayanColors.accentEmber)
+                    .background(MaterialTheme.colorScheme.error)
             )
             Text(
                 text = bayanString(R.string.breaking_badge),
                 style = MaterialTheme.typography.labelSmall,
-                color = bayanColors.accentEmber,
+                color = MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.Bold
             )
         }

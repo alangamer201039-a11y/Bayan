@@ -31,11 +31,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppLanguage
@@ -56,6 +56,7 @@ import com.example.ui.resourcesForLanguage
 import com.example.ui.screens.IraqSportsScreen
 import com.example.ui.screens.NewsFeedScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.components.LocalReadArticleIds
 import com.example.ui.theme.BayanTheme
 import com.example.ui.theme.LocalBayanColors
 import kotlinx.coroutines.delay
@@ -67,6 +68,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val viewModel: BayanViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            // Pauses periodic refresh while the app is in the background
+            LifecycleStartEffect(viewModel) {
+                viewModel.setForeground(true)
+                onStopOrDispose { viewModel.setForeground(false) }
+            }
 
             LaunchedEffect(uiState.isDarkTheme) {
                 if (uiState.isDarkTheme) {
@@ -96,7 +103,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Rtl,
                 LocalAppLanguage provides uiState.language,
-                LocalLocalizedResources provides localizedResources
+                LocalLocalizedResources provides localizedResources,
+                LocalReadArticleIds provides uiState.readArticleIds
             ) {
                 BayanTheme(darkTheme = uiState.isDarkTheme) {
                     BayanApp(
@@ -192,12 +200,7 @@ fun BayanApp(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background
-                    )
-                )
+                MaterialTheme.colorScheme.background
             )
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

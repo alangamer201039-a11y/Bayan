@@ -15,8 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +25,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.example.data.remote.UrlPolicy.enforceUrlPolicy
 import com.example.ui.theme.LocalBayanColors
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -45,7 +45,7 @@ object BayanImageLoader {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
             .followRedirects(true)
-            .followSslRedirects(true)
+            .enforceUrlPolicy()
             .addInterceptor { chain ->
                 val original = chain.request()
                 val originReferer = "${original.url.scheme}://${original.url.host}/"
@@ -105,14 +105,18 @@ fun BayanNewsImage(
     val context = LocalContext.current
     val imageLoader = remember(context) { BayanImageLoader.get(context) }
     val normalizedInitial = remember(imageUrl) { imageUrl.trim().replace(" ", "%20") }
-    var effectiveUrl by remember(normalizedInitial) { mutableStateOf(normalizedInitial) }
-    var triedFallbackScheme by remember(normalizedInitial) { mutableStateOf(false) }
+    val effectiveUrl = remember(normalizedInitial) {
+        if (normalizedInitial.startsWith("http://", ignoreCase = true)) {
+            "https://" + normalizedInitial.substring(7)
+        } else {
+            normalizedInitial
+        }
+    }
     var isLoading by remember(effectiveUrl) { mutableStateOf(true) }
 
     val request = remember(effectiveUrl, context) {
         ImageRequest.Builder(context)
             .data(effectiveUrl)
-            .allowHardware(false)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
@@ -141,20 +145,8 @@ fun BayanNewsImage(
                 }
             },
             onError = {
-                val toggledUrl = when {
-                    !triedFallbackScheme && effectiveUrl.startsWith("http://", ignoreCase = true) ->
-                        "https://" + effectiveUrl.substring(7)
-                    !triedFallbackScheme && effectiveUrl.startsWith("https://", ignoreCase = true) ->
-                        "http://" + effectiveUrl.substring(8)
-                    else -> null
-                }
-                if (toggledUrl != null) {
-                    triedFallbackScheme = true
-                    effectiveUrl = toggledUrl
-                } else {
-                    isLoading = false
-                    onLoadFailed()
-                }
+                isLoading = false
+                onLoadFailed()
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -167,7 +159,7 @@ fun BayanNewsImage(
 private fun LoadingShimmerBox() {
     val bayanColors = LocalBayanColors.current
     val transition = rememberInfiniteTransition(label = "news_img_shimmer")
-    val shimmerAlpha by transition.animateFloat(
+    val shimmerAlpha = transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.7f,
         animationSpec = infiniteRepeatable(
@@ -179,15 +171,9 @@ private fun LoadingShimmerBox() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .alpha(shimmerAlpha)
+            .graphicsLayer { alpha = shimmerAlpha.value }
             .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        bayanColors.pillBackground,
-                        bayanColors.accentBlue.copy(alpha = 0.14f),
-                        bayanColors.pillBackground
-                    )
-                )
+                bayanColors.pillBackground
             )
     )
 }

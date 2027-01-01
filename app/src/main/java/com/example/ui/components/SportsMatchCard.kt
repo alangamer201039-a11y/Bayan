@@ -42,7 +42,6 @@ import com.example.model.MatchStatus
 import com.example.model.SportsMatch
 import com.example.ui.LocalAppLanguage
 import com.example.ui.bayanString
-import com.example.ui.theme.EmeraldLive
 import com.example.ui.theme.LocalBayanColors
 
 @Composable
@@ -56,7 +55,7 @@ fun SportsMatchCard(
     val nowMs = System.currentTimeMillis()
 
     val statusColor = when (match.status) {
-        MatchStatus.LIVE -> EmeraldLive
+        MatchStatus.LIVE -> MaterialTheme.colorScheme.primary
         MatchStatus.SCHEDULED -> bayanColors.accentBlue
         MatchStatus.FINISHED -> bayanColors.accentEmber
         MatchStatus.POSTPONED -> bayanColors.mutedText
@@ -80,7 +79,7 @@ fun SportsMatchCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (match.status == MatchStatus.LIVE) EmeraldLive.copy(alpha = 0.55f) else bayanColors.glassBorder
+            color = if (match.status == MatchStatus.LIVE) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else bayanColors.glassBorder
         ),
         tonalElevation = 2.dp,
         modifier = modifier
@@ -194,7 +193,7 @@ fun SportsMatchCard(
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Black
                                 ),
-                                color = if (match.status == MatchStatus.LIVE) EmeraldLive else MaterialTheme.colorScheme.onSurface,
+                                color = if (match.status == MatchStatus.LIVE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.testTag("sports_match_score_${match.id}")
                             )
                             Text(
@@ -272,14 +271,14 @@ fun SportsMatchCard(
                 Surface(
                     shape = CircleShape,
                     color = when (match.lineupSourceType()) {
-                        LineupSourceType.OFFICIAL -> EmeraldLive.copy(alpha = 0.14f)
+                        LineupSourceType.OFFICIAL -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                         LineupSourceType.EXPECTED -> bayanColors.accentBlue.copy(alpha = 0.14f)
                         LineupSourceType.UNAVAILABLE -> bayanColors.pillBackground
                     },
                     border = BorderStroke(
                         1.dp,
                         when (match.lineupSourceType()) {
-                            LineupSourceType.OFFICIAL -> EmeraldLive.copy(alpha = 0.45f)
+                            LineupSourceType.OFFICIAL -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                             LineupSourceType.EXPECTED -> bayanColors.accentBlue.copy(alpha = 0.40f)
                             LineupSourceType.UNAVAILABLE -> bayanColors.glassBorder
                         }
@@ -294,7 +293,7 @@ fun SportsMatchCard(
                             imageVector = Icons.Rounded.Groups,
                             contentDescription = null,
                             tint = when (match.lineupSourceType()) {
-                                LineupSourceType.OFFICIAL -> EmeraldLive
+                                LineupSourceType.OFFICIAL -> MaterialTheme.colorScheme.primary
                                 LineupSourceType.EXPECTED -> bayanColors.accentBlue
                                 LineupSourceType.UNAVAILABLE -> bayanColors.mutedText
                             },
@@ -304,7 +303,7 @@ fun SportsMatchCard(
                             text = lineupBadgeText,
                             style = MaterialTheme.typography.labelSmall,
                             color = when (match.lineupSourceType()) {
-                                LineupSourceType.OFFICIAL -> EmeraldLive
+                                LineupSourceType.OFFICIAL -> MaterialTheme.colorScheme.primary
                                 LineupSourceType.EXPECTED -> bayanColors.accentBlue
                                 LineupSourceType.UNAVAILABLE -> MaterialTheme.colorScheme.onSurface
                             },

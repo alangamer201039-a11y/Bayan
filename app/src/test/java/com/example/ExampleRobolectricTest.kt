@@ -1,5 +1,9 @@
 package com.example
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -508,7 +512,9 @@ class ExampleRobolectricTest {
         LocalLocalizedResources provides res
       ) {
         BayanTheme {
-          androidx.compose.foundation.layout.Column {
+          androidx.compose.foundation.layout.Column(
+            modifier = Modifier.verticalScroll(rememberScrollState())
+          ) {
             com.example.ui.components.FeaturedHeroCard(
               article = withImage,
               onArticleClick = {},
@@ -532,9 +538,9 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("featured_article_card_with_img").assertIsDisplayed()
     composeTestRule.onNodeWithTag("featured_hero_image", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("article_card_with_img").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("article_image_with_img", useUnmergedTree = true).assertIsDisplayed()
-    composeTestRule.onNodeWithTag("article_card_no_img").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("article_card_with_img").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("article_image_with_img", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("article_card_no_img").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("article_image_no_img", useUnmergedTree = true).assertDoesNotExist()
   }
 

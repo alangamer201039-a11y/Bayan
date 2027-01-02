@@ -77,6 +77,7 @@ private val BayanLightColorScheme = lightColorScheme(
 @Composable
 fun BayanTheme(
     darkTheme: Boolean = true,
+    textScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) BayanDarkColorScheme else BayanLightColorScheme
@@ -105,7 +106,7 @@ fun BayanTheme(
     CompositionLocalProvider(LocalBayanColors provides extendedColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = BayanTypography,
+            typography = BayanTypography.scaled(textScale),
             content = content
         )
     }

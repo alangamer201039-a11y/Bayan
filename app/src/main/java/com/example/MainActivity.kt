@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 LocalLocalizedResources provides localizedResources,
                 LocalReadArticleIds provides uiState.readArticleIds
             ) {
-                BayanTheme(darkTheme = uiState.isDarkTheme) {
+                BayanTheme(darkTheme = uiState.isDarkTheme, textScale = uiState.fontSize.scale) {
                     BayanApp(
                         uiState = uiState,
                         onSelectTab = viewModel::selectTab,

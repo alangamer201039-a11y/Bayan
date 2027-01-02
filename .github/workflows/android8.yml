@@ -33,11 +33,12 @@ jobs:
       - name: Install and use the app on Android 8.0
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" shots
           IMG="system-images;android-26;google_apis;x86_64"
           yes | sdkmanager "emulator" "platform-tools" "$IMG" > /dev/null
           echo no | avdmanager create avd -n a8 -k "$IMG" -d pixel_2
-          emulator -avd a8 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
-          adb wait-for-device
+          emulator -avd a8 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > shots/emulator.log 2>&1 &
+          timeout 180 adb wait-for-device || { echo "RESULT: EMULATOR DID NOT START"; tail -40 shots/emulator.log; exit 1; }
           timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           sleep 30
           echo "SDK on device: $(adb shell getprop ro.build.version.sdk)"
@@ -46,7 +47,6 @@ jobs:
           adb logcat -c
           adb shell am start -W -n $PKG/com.example.MainActivity
           sleep 45
-          mkdir shots
           adb exec-out screencap -p > shots/1-start.png
           echo "PID after start: $(adb shell pidof $PKG)"
           adb shell monkey -p $PKG -s 7 --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-touch 70 --pct-motion 30 -v 600 > shots/monkey.txt 2>&1 || true

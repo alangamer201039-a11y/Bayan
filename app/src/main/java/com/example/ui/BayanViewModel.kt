@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.remote.NewsTranslationFilter
 import android.app.Application
 import android.content.res.Resources
 import androidx.annotation.StringRes
@@ -156,7 +157,12 @@ class BayanViewModel(application: Application) : AndroidViewModel(application) {
         repository.sportsMatches,
         transient
     ) { prefs, all, saved, matches, tr ->
-        val langArticles = all.filter { it.languageCode == prefs.language.code }
+        // A Kurdish headline that could not be translated is left out of the Arabic feed.
+        val langArticles = all.filter {
+            it.languageCode == prefs.language.code &&
+                (prefs.language != AppLanguage.ARABIC ||
+                    NewsTranslationFilter.detectLanguage(it.title) == AppLanguage.ARABIC)
+        }
         val iraqOnly = langArticles.filter {
             IraqRelevanceFilter.isRelatedToIraq(it) &&
                 !TrustedSources.isRemovedLegacySource(it.sourceDomain, it.link)

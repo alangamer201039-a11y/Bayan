@@ -210,6 +210,8 @@ class BayanRepository(
         val current = allArticles.first()
         val needingTranslation = current.filter {
             it.languageCode != targetLanguage.code ||
+                (targetLanguage == AppLanguage.ARABIC &&
+                    NewsTranslationFilter.detectLanguage(it.title) != targetLanguage) ||
                 (!it.originalFullContent.isNullOrBlank() && it.fullContent.isNullOrBlank())
         }
         if (needingTranslation.isEmpty()) return

@@ -797,6 +797,9 @@ enum class ReadingFontSize(
     MEDIUM("md", "متوسط", "مامناوەند", 17),
     LARGE("lg", "كبير", "گەورە", 20);
 
+    /** Multiplier applied to the text styles of the whole app; medium is the design size. */
+    val scale: Float get() = bodySp / 17f
+
     fun label(language: AppLanguage): String = when (language) {
         AppLanguage.ARABIC -> labelAr
         AppLanguage.KURDISH -> labelCkb

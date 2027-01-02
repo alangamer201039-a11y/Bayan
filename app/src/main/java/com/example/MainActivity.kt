@@ -1,5 +1,9 @@
 package com.example
 
+import android.view.ViewTreeObserver
+import android.view.View
+import android.os.SystemClock
+import android.os.Build
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -65,6 +69,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Keep the system splash up long enough for the word animation (Android 12+).
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) holdSplash(900)
         setContent {
             val viewModel: BayanViewModel = viewModel()
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -106,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 LocalLocalizedResources provides localizedResources,
                 LocalReadArticleIds provides uiState.readArticleIds
             ) {
-                BayanTheme(darkTheme = uiState.isDarkTheme) {
+                BayanTheme(darkTheme = uiState.isDarkTheme, textScale = uiState.fontSize.scale) {
                     BayanApp(
                         uiState = uiState,
                         onSelectTab = viewModel::selectTab,
@@ -141,6 +147,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun holdSplash(millis: Long) {
+        val start = SystemClock.uptimeMillis()
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (SystemClock.uptimeMillis() - start < millis) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
     }
 }
 
@@ -304,7 +322,7 @@ fun BayanApp(
             }
         }
 
-        // Floating glass pill navigation bar
+        // Bottom navigation bar
         FloatingNavBar(
             activeTab = uiState.activeTab,
             savedCount = uiState.savedArticles.size,

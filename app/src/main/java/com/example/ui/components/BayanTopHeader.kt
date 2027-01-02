@@ -1,10 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.colorResource
 import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -160,6 +161,7 @@ fun BayanTopHeader(
                             Image(
                                 painter = painterResource(R.drawable.ic_stat_bayan),
                                 contentDescription = null,
+                                colorFilter = ColorFilter.tint(Color.White),
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -201,8 +203,9 @@ fun BayanTopHeader(
                                 tint = bayanColors.accentEmber,
                                 modifier = Modifier.size(14.dp)
                             )
+                            // The name is already on the weather card and the province chip
                             val label = if (weather != null && weather.provinceName == selectedProvince) {
-                                "$displayProvince ${weather.temperatureCelsius}°"
+                                "${weather.temperatureCelsius}°"
                             } else {
                                 displayProvince
                             }
@@ -230,7 +233,7 @@ fun BayanTopHeader(
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = null,
-                            tint = bayanColors.accentBlue,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .size(20.dp)
                                 .rotate(if (isLoading) rotation else 0f)
@@ -259,7 +262,7 @@ fun BayanTopHeader(
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                             contentDescription = null,
-                            tint = bayanColors.accentEmber,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -380,7 +383,7 @@ fun BayanTopHeader(
                                 Icon(
                                     imageVector = categoryIcon(category),
                                     contentDescription = null,
-                                    tint = if (selected) Color.White else bayanColors.accentEmber,
+                                    tint = if (selected) Color.White else bayanColors.mutedText,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(

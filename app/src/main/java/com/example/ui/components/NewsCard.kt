@@ -57,7 +57,7 @@ import com.example.ui.theme.LocalBayanColors
 /** Ids of articles the reader has already opened; their cards are dimmed. */
 val LocalReadArticleIds = compositionLocalOf<Set<String>> { emptySet() }
 
-private const val READ_ALPHA = 0.55f
+private const val READ_ALPHA = 0.7f
 
 @Composable
 fun FeaturedHeroCard(
@@ -83,20 +83,14 @@ fun FeaturedHeroCard(
         onClick = onArticleClick,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, bayanColors.glassBorder),
         shadowElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (isRead) READ_ALPHA else 1f)
             .testTag("featured_article_card_${article.id}")
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Color(0xFF232325)
-                )
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (showImage) {
                 BayanNewsImage(
                     imageUrl = sanitizedImageUrl.orEmpty(),
@@ -104,22 +98,16 @@ fun FeaturedHeroCard(
                     contentScale = ContentScale.Crop,
                     onLoadFailed = { imageLoadFailed = true },
                     modifier = Modifier
-                        .matchParentSize()
+                        .fillMaxWidth()
+                        .height(190.dp)
                         .testTag("featured_hero_image")
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Color.Black.copy(alpha = 0.62f)
-                        )
                 )
             }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(if (showImage) 18.dp else 14.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -134,17 +122,13 @@ fun FeaturedHeroCard(
                             BreakingPulseBadge()
                         }
                         if (article.trustLevel != SourceTrustLevel.GENERAL) {
-                            SourceTrustBadge(trustLevel = article.trustLevel, onDarkSurface = true)
+                            SourceTrustBadge(trustLevel = article.trustLevel)
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
-                        ) {
+                        Surface(shape = CircleShape, color = bayanColors.pillBackground) {
                             Text(
                                 text = categoryLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
+                                color = bayanColors.mutedText,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -159,62 +143,60 @@ fun FeaturedHeroCard(
                         Icon(
                             imageVector = if (article.isSaved) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
                             contentDescription = bayanString(R.string.cd_bookmark),
-                            tint = if (article.isSaved) bayanColors.accentEmber else Color.White
+                            tint = if (article.isSaved) bayanColors.accentEmber else bayanColors.mutedText
                         )
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = article.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (article.summary.isNotBlank()) {
                     Text(
-                        text = article.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 3,
+                        text = article.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = bayanColors.mutedText,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (article.summary.isNotBlank()) {
-                        Text(
-                            text = article.summary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFD4D4D4),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = article.source,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = bayanColors.accentEmber,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = bayanColors.mutedText
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = article.source,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = bayanColors.accentEmber,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                        Icon(
+                            imageVector = Icons.Rounded.AccessTime,
+                            contentDescription = null,
+                            tint = bayanColors.mutedText,
+                            modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "•",
+                            text = article.relativeTime(language),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFB0B0B0)
+                            color = bayanColors.mutedText
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccessTime,
-                                contentDescription = null,
-                                tint = Color(0xFFB0B0B0),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = article.relativeTime(language),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFD4D4D4)
-                            )
-                        }
                     }
                 }
             }
@@ -248,7 +230,7 @@ fun NewsArticleCard(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
-            color = if (article.isBreaking) MaterialTheme.colorScheme.error.copy(alpha = 0.4f) else bayanColors.glassBorder
+            color = bayanColors.glassBorder
         ),
         tonalElevation = 1.dp,
         modifier = modifier
@@ -279,13 +261,13 @@ fun NewsArticleCard(
                     }
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, bayanColors.accentBlue.copy(alpha = 0.28f))
+                        color = bayanColors.pillBackground,
+                        border = BorderStroke(1.dp, bayanColors.glassBorder)
                     ) {
                         Text(
                             text = categoryLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = bayanColors.mutedText,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -403,7 +385,8 @@ fun SourceTrustBadge(
 ) {
     val bayanColors = LocalBayanColors.current
     val isOfficial = trustLevel == SourceTrustLevel.OFFICIAL
-    val badgeColor = if (isOfficial) MaterialTheme.colorScheme.primary else bayanColors.accentBlue
+    // Trust badges stay grey so that red "breaking" is the only coloured label
+    val badgeColor = if (onDarkSurface) Color.White else bayanColors.mutedText
     val label = when (trustLevel) {
         SourceTrustLevel.OFFICIAL -> bayanString(R.string.trust_official_badge)
         SourceTrustLevel.VERIFIED -> bayanString(R.string.trust_verified_badge)
@@ -413,7 +396,7 @@ fun SourceTrustBadge(
     Surface(
         shape = CircleShape,
         color = badgeColor.copy(alpha = if (onDarkSurface) 0.25f else 0.14f),
-        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.25f)),
         modifier = modifier
     ) {
         Row(
@@ -453,8 +436,7 @@ fun BreakingPulseBadge(modifier: Modifier = Modifier) {
 
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.error.copy(alpha = 0.2f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
         modifier = modifier
     ) {
         Row(

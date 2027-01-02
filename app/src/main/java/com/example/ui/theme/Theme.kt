@@ -25,8 +25,8 @@ val LocalBayanColors = staticCompositionLocalOf {
         glassSurface = DarkSurface,
         glassBorder = DarkBorder,
         mutedText = DarkMuted,
-        accentBlue = AccentOnDark,
-        accentEmber = AccentOnDark,
+        accentBlue = AccentLight,
+        accentEmber = AccentLight,
         pillBackground = DarkSurfaceVariant,
         isDark = true
     )
@@ -36,11 +36,11 @@ private val BayanDarkColorScheme = darkColorScheme(
     primary = AccentOnDark,
     onPrimary = Color.White,
     primaryContainer = AccentOnDark.copy(alpha = 0.22f),
-    onPrimaryContainer = AccentTextOnDark,
+    onPrimaryContainer = AccentLight,
     secondary = AccentOnDark,
     onSecondary = Color.White,
     secondaryContainer = AccentOnDark.copy(alpha = 0.22f),
-    onSecondaryContainer = AccentTextOnDark,
+    onSecondaryContainer = AccentLight,
     tertiary = AccentOnDark,
     background = DarkBackground,
     onBackground = DarkForeground,
@@ -77,6 +77,7 @@ private val BayanLightColorScheme = lightColorScheme(
 @Composable
 fun BayanTheme(
     darkTheme: Boolean = true,
+    textScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) BayanDarkColorScheme else BayanLightColorScheme
@@ -85,8 +86,8 @@ fun BayanTheme(
             glassSurface = DarkSurface,
             glassBorder = DarkBorder,
             mutedText = DarkMuted,
-            accentBlue = AccentOnDark,
-            accentEmber = AccentOnDark,
+            accentBlue = AccentLight,
+            accentEmber = AccentLight,
             pillBackground = DarkSurfaceVariant,
             isDark = true
         )
@@ -105,7 +106,7 @@ fun BayanTheme(
     CompositionLocalProvider(LocalBayanColors provides extendedColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = BayanTypography,
+            typography = BayanTypography.scaled(textScale),
             content = content
         )
     }

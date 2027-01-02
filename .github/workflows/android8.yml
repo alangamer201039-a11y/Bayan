@@ -44,7 +44,7 @@ jobs:
           echo "SDK on device: $(adb shell getprop ro.build.version.sdk)"
           PKG=com.aistudio.bayaniraq.xkqmpz
           adb install app/build/outputs/apk/speed/app-speed.apk
-          adb logcat -c
+          adb logcat -c || echo "logcat clear skipped"
           adb shell am start -W -n $PKG/com.example.MainActivity
           sleep 45
           adb exec-out screencap -p > shots/1-start.png

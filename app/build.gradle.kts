@@ -12,7 +12,7 @@ android {
     applicationId = "com.aistudio.bayaniraq.xkqmpz"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
+    versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -49,6 +49,8 @@ android {
     create("speed") {
       initWith(getByName("debug"))
       isDebuggable = false
+      // Use the permanent key when CI provides it, so new versions install over old ones.
+      if (System.getenv("KEYSTORE_PATH") != null) signingConfig = signingConfigs.getByName("release")
       matchingFallbacks += listOf("release")
     }
   }

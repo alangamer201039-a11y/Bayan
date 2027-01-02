@@ -16,3 +16,7 @@
 local.properties
 .env
 debug.keystore
+
+# signing keys never go into the repository
+*.jks
+*.keystore

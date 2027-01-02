@@ -53,7 +53,19 @@ jobs:
         run: gradle testDebugUnitTest --no-daemon
 
       - name: Build APK
-        run: gradle assembleSpeed --no-daemon
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export KEYSTORE_PATH="$RUNNER_TEMP/bayan.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            export STORE_PASSWORD="$KEYSTORE_PASSWORD" KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            echo "Signing with the permanent key"
+          else
+            echo "::warning::No signing secret, using a temporary key"
+          fi
+          gradle assembleSpeed --no-daemon
 
       - name: Prepare APK for distribution
         run: cp app/build/outputs/apk/speed/app-speed.apk bayan-iraq-debug.apk

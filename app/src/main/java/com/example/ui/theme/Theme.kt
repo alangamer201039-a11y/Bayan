@@ -25,8 +25,8 @@ val LocalBayanColors = staticCompositionLocalOf {
         glassSurface = DarkSurface,
         glassBorder = DarkBorder,
         mutedText = DarkMuted,
-        accentBlue = AccentOnDark,
-        accentEmber = AccentOnDark,
+        accentBlue = AccentLight,
+        accentEmber = AccentLight,
         pillBackground = DarkSurfaceVariant,
         isDark = true
     )
@@ -85,8 +85,8 @@ fun BayanTheme(
             glassSurface = DarkSurface,
             glassBorder = DarkBorder,
             mutedText = DarkMuted,
-            accentBlue = AccentOnDark,
-            accentEmber = AccentOnDark,
+            accentBlue = AccentLight,
+            accentEmber = AccentLight,
             pillBackground = DarkSurfaceVariant,
             isDark = true
         )

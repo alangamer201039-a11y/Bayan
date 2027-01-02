@@ -452,6 +452,8 @@ class NewsTranslationFilter(
             'ۆ', 'ێ', 'ڵ', 'ڕ', 'ە', 'ھ'
         )
 
+        private val kurdishSorani = setOf('ۆ', 'ێ', 'ڵ', 'ڕ', 'ە')
+
         private val kurdishBorrowedChars = setOf(
             'ڤ', 'گ', 'پ', 'چ', 'ژ'
         )
@@ -487,8 +489,20 @@ class NewsTranslationFilter(
                 .replace("\u200C", "")             // Strip leftover ZWNJ artifacts
         }
 
+        /** At least two Kurdish-spelled words, making up a fifth of the text or more. */
+        private fun looksKurdish(text: String): Boolean {
+            if (text.none { it in kurdishSorani }) return false
+            val words = text.split(Regex("\\s+")).filter { it.isNotBlank() }
+            val kurdish = words.count { word ->
+                word.any { it in kurdishSorani || it in kurdishBorrowedChars }
+            }
+            return kurdish >= 2 && kurdish * 5 >= words.size
+        }
+
         fun detectLanguage(text: String): AppLanguage {
             if (text.isBlank()) return AppLanguage.ARABIC
+            // Kurdish headlines often carry Arabic words and place names that would outscore them below.
+            if (looksKurdish(text)) return AppLanguage.KURDISH
             val strongKurdishCount = text.count { it in kurdishStrongChars }
             val zwnjHehCount = Regex("\u0647\u200C").findAll(text).count()
             val borrowedKurdishCount = text.count { it in kurdishBorrowedChars }

@@ -1,0 +1,63 @@
+name: Android 8 device test
+
+on:
+  push:
+    branches: [ test/android8 ]
+
+permissions:
+  contents: read
+
+jobs:
+  run-on-android-8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Build APK
+        run: |
+          [ -f debug.keystore.base64 ] && base64 -d debug.keystore.base64 > debug.keystore
+          [ -f debug.keystore ] || keytool -genkey -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug, O=Android, C=US"
+          gradle assembleSpeed --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and use the app on Android 8.0
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          IMG="system-images;android-26;google_apis;x86_64"
+          yes | sdkmanager "emulator" "platform-tools" "$IMG" > /dev/null
+          echo no | avdmanager create avd -n a8 -k "$IMG" -d pixel_2
+          emulator -avd a8 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emulator.log 2>&1 &
+          adb wait-for-device
+          timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          sleep 30
+          echo "SDK on device: $(adb shell getprop ro.build.version.sdk)"
+          PKG=com.aistudio.bayaniraq.xkqmpz
+          adb install app/build/outputs/apk/speed/app-speed.apk
+          adb logcat -c
+          adb shell am start -W -n $PKG/com.example.MainActivity
+          sleep 45
+          mkdir shots
+          adb exec-out screencap -p > shots/1-start.png
+          echo "PID after start: $(adb shell pidof $PKG)"
+          adb shell monkey -p $PKG -s 7 --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-touch 70 --pct-motion 30 -v 600 > shots/monkey.txt 2>&1 || true
+          tail -5 shots/monkey.txt
+          adb exec-out screencap -p > shots/2-after-taps.png
+          adb logcat -d > shots/logcat.txt
+          if grep -A25 -E "FATAL EXCEPTION|ANR in $PKG" shots/logcat.txt; then echo "RESULT: CRASH"; exit 1; fi
+          echo "RESULT: no crash, no ANR"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: android8-screens
+          path: shots/
+          retention-days: 14

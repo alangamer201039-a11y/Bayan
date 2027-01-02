@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -154,13 +155,13 @@ fun BayanTopHeader(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.onBackground),
+                                .background(colorResource(R.color.brand_green)),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.ic_stat_bayan),
                                 contentDescription = null,
-                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.surface),
+                                colorFilter = ColorFilter.tint(Color.White),
                                 modifier = Modifier.size(26.dp)
                             )
                         }

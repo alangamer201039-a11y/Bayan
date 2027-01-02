@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:name="lift" android:translateY="1.00">
+        <path android:name="word" android:fillColor="#FFFFFF" android:fillAlpha="0"
+            android:pathData="M36.18 45.63H38.14V47.59H36.18V45.63ZM48.22 53.77Q48.23 56.03 46.91 58.36Q45.28 61.24 42.22 61.83Q39.90 62.27 38.07 62.27Q35.56 62.27 33.56 61.70Q29.00 60.40 29.00 55.66Q29.00 53.82 29.52 51.52Q29.52 51.52 34.20 51.52Q33.65 53.62 33.65 55.35Q33.65 57.68 36.28 58.65Q37.00 58.91 38.02 58.91Q38.75 58.91 39.55 58.70Q42.34 58.00 43.07 55.89Q43.50 54.65 43.50 53.09Q43.50 50.95 42.18 48.05Q42.18 48.05 46.86 48.05Q48.21 50.19 48.22 53.77ZM52.46 53.00Q52.46 53.00 52.46 37.51H57.14V51.90Q57.14 53.29 57.78 53.93Q58.35 54.50 59.24 54.50Q59.24 54.50 60.52 54.50Q60.52 54.50 60.52 57.85Q60.52 57.85 55.86 57.85Q54.18 57.85 53.35 56.65Q52.46 55.38 52.46 53.00ZM66.38 60.34H68.34V62.30H66.38V60.34ZM63.11 60.34H65.07V62.30H63.11V60.34ZM71.46 57.85Q71.46 57.85 68.17 57.85Q66.74 57.85 65.73 56.43Q64.72 57.85 63.28 57.85Q63.28 57.85 60.00 57.85Q60.00 57.85 60.00 54.50Q60.00 54.50 61.28 54.50Q62.17 54.50 62.75 53.93Q63.39 53.29 63.39 51.90Q63.39 51.90 63.39 50.01H68.07V51.90Q68.07 53.29 68.71 53.93Q69.29 54.50 70.17 54.50Q70.17 54.50 71.46 54.50Q71.46 54.50 71.46 57.85ZM75.68 60.53H77.64V62.49H75.68V60.53ZM79.00 53.00Q79.00 55.38 78.11 56.65Q77.27 57.85 75.60 57.85Q75.60 57.85 70.93 57.85Q70.93 57.85 70.93 54.50Q70.93 54.50 72.21 54.50Q73.10 54.50 73.68 53.93Q74.32 53.29 74.32 51.90Q74.32 51.90 74.32 50.01H79.00V53.00Z" />
+    </group>
+    <group android:translateY="0">
+        <path android:name="flourish" android:strokeColor="#FFFFFF" android:strokeWidth="3.6"
+            android:strokeLineCap="round" android:trimPathEnd="0"
+            android:pathData="M80.00,68.49C65.00,79.49 47.00,64.49 27.00,71.49" />
+    </group>
+</vector>
+    </aapt:attr>
+    <target android:name="lift">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="translateY" android:valueFrom="10.00" android:valueTo="1.00" android:valueType="floatType" android:duration="450" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="word">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="400" android:startOffset="0" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="flourish">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:duration="550" android:startOffset="300" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
